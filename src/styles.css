@@ -106,7 +106,7 @@
 .card, .btn, input, textarea, select, .pick, .chip, .seg, .tabs button, .admin-tabs button, .game-tab,
 .question-card, .pill, .answer, .vote-btn, .gift-opt, .game-btn, .game-option, .start-card, .theme-option,
 .dash-list li, .podium-card, .reveal-card, .hunt-tile, .hunt-feed li, .imp-order li, .final-pod, .final-list li,
-.gift-all li, .gift-win, .wolf-banner, .wolf-seat, .deck-progress, .wolf-explain, .qr-box, .print-page,
+.gift-all li, .gift-win, .wolf-banner, .wolf-seat, .deck-progress, .wolf-explain, .qr-box, .join-qr, .print-page,
 .away-bar, .frozen-banner, .final-costume, .caught-banner, .imp-result, .imp-final, .hunt-result, .gift-timer,
 .persona-clock, .board li, .stats div, .error, .success, .alert, .status, .save-badge, .kind-badge, .balance {
   --fg: var(--ink);
@@ -615,6 +615,25 @@ select { width: 100%; min-height: 48px; font: inherit; font-weight: 600; backgro
 .wifi-box h3 { justify-content: center; margin-top: 1.5vh; font-size: clamp(1.1rem, 1.4vw, 1.7rem); }
 .wifi-box p { color: var(--fg-muted); font-size: clamp(18px, 1.1vw, 1.3rem); margin: 0; }
 .dash-qr .qr-box svg { width: min(15vw, 230px); }
+
+/* QR de registro en la esquina de los tableros de juego (JoinQrCorner).
+   Se reserva una columna a la derecha del tablero para que el recuadro fijo no tape nada. */
+.dash.with-qr-corner { --qr-w: clamp(118px, 10vw, 160px); --qr-gap: 1.5vw; padding-right: calc(var(--qr-w) + 32px + 2 * var(--qr-gap)); }
+.dash.with-qr-corner.qr-small { --qr-w: clamp(96px, 7.5vw, 130px); }
+.join-qr {
+  position: fixed; right: var(--qr-gap); bottom: 2vh; z-index: 20; width: calc(var(--qr-w) + 26px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px;
+  background: var(--surface); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 6px 6px 0 var(--ink);
+  text-align: center; font-weight: 800; line-height: 1.15; font-size: clamp(14px, 1.05vw, 20px);
+}
+.join-qr svg { width: var(--qr-w); height: auto; display: block; }
+.join-qr.small { font-size: clamp(13px, .9vw, 17px); }
+/* Los tableros que miden en vw no deben pasar bajo la columna del QR */
+.with-qr-corner :is(.reveal-podium, .final-podium, .final-list, .gift-winners, .persona-bars) { max-width: 100%; }
+@media (max-width: 800px) {
+  .dash.with-qr-corner { padding-right: 3vw; }
+  .join-qr { position: static; align-self: center; }
+}
 
 .live-gift { background: var(--tint-ok); }
 .gift-progress, .gift-bar { height: 14px; border-radius: 999px; background: var(--surface); border: var(--border); overflow: hidden; margin: 6px 0; }

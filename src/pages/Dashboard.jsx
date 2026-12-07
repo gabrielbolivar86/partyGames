@@ -11,44 +11,48 @@ import ImpostorBoard from '../components/ImpostorBoard'
 import FinalResults from '../components/FinalResults'
 import GiftBoard from '../components/GiftBoard'
 import WolfBoard from '../components/WolfBoard'
+import JoinQrCorner, { showJoinQr } from '../components/JoinQrCorner'
 
 /**
  * Pantalla para la TV/proyector. No necesita login (solo lectura).
  * Cambia de "modo" según lo que active el admin (tabla general, revelación de disfraces…).
- * Añade ?noqr al final de la URL para ocultar el QR: #/dashboard?noqr
+ * Añade ?noqr al final de la URL para ocultar el QR (tabla y tableros): #/p/<fiesta>/dashboard?noqr
  */
 export default function Dashboard() {
   const { data } = useDashboard()
   useWakeLock()
 
-  if (data?.mode === 'costume_reveal') {
-    return <div className="dash"><CostumeReveal costume={data.costume} /></div>
-  }
-  if (data?.mode === 'codes') {
-    return <div className="dash"><HuntBoard /></div>
-  }
-  if (data?.mode === 'persona') {
-    return <div className="dash"><PersonaBoard /></div>
-  }
-  if (data?.mode === 'impostor') {
-    return <div className="dash"><ImpostorBoard /></div>
-  }
-  if (data?.mode === 'wolf') {
-    return <div className="dash"><WolfBoard /></div>
-  }
-  if (data?.mode === 'gift') {
-    return <div className="dash"><GiftBoard /></div>
-  }
-  if (data?.mode === 'final') {
-    return <div className="dash"><FinalResults /></div>
+  const board = gameBoard(data)
+  if (board) {
+    // Tableros de juego: QR pequeño en la esquina para quien llega tarde (en "final", más pequeño)
+    const qr = showJoinQr()
+    return (
+      <div className={`dash ${qr ? 'with-qr-corner' : ''} ${qr && data.mode === 'final' ? 'qr-small' : ''}`}>
+        {board}
+        {qr && <JoinQrCorner small={data.mode === 'final'} />}
+      </div>
+    )
   }
   return <LeaderboardScreen eventName={data?.event_name} frozen={data?.frozen} wifi={data?.wifi} />
+}
+
+function gameBoard(data) {
+  switch (data?.mode) {
+    case 'costume_reveal': return <CostumeReveal costume={data.costume} />
+    case 'codes': return <HuntBoard />
+    case 'persona': return <PersonaBoard />
+    case 'impostor': return <ImpostorBoard />
+    case 'wolf': return <WolfBoard />
+    case 'gift': return <GiftBoard />
+    case 'final': return <FinalResults />
+    default: return null
+  }
 }
 
 function LeaderboardScreen({ eventName, frozen, wifi }) {
   const { rows, loading, error } = useLeaderboard()
   const deltas = useDeltas(rows)
-  const showQr = !window.location.hash.includes('noqr')
+  const showQr = showJoinQr()
 
   const podium = rows.slice(0, 3)
   const rest = rows.slice(3)
