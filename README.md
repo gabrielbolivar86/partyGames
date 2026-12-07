@@ -11,6 +11,7 @@
 - **Fase 9:** El Regalo más rápido: una pregunta a la vez con su tiempo, y resultados de golpe. Ver [la sección de la fase 9](#fase-9-el-regalo-más-rápido).
 - **Fase 10:** varias fiestas a la vez: dueño, anfitriones con enlace y contraseña, página "Mi fiesta", juegos a elegir y wifi opcional. Ver [la sección de la fase 10](#fase-10-varias-fiestas-anfitriones-y-juegos-a-elegir).
 - **Fase 11:** nuevo estilo "cartas y stickers" y 8 temas por fiesta (Fiesta, Halloween, Navidad, baby showers, revelación, neutros). Ver [la sección de la fase 11](#fase-11-temas-por-fiesta).
+- **Oleada 1 (v0.2.0):** El Regalo con un voto y sin "para" doble, orden aleatorio en El Impostor, registro según los juegos activos, mejoras del Hombre Lobo (No linchar, manada, Bruja/Yatiri, cazador-alcalde) y QR en los tableros de la TV. Ver [la sección de la Oleada 1](#oleada-1-mejoras-tras-la-fiesta-v020).
 
 **Stack:** React + Vite · Supabase (base de datos, tiempo real y login anónimo) · Vercel o GitHub Pages. Costo: $0.
 
@@ -306,7 +307,7 @@ Al reiniciar desde **🧹 Ajustes**, las rondas se borran pero los datos se cons
    La app reparte para que **cada uno escriba 1 de cada parte** y nunca de su propia frase. La TV muestra el progreso.
 3. **✅ Cerrar escritura:** se arman las frases. Si alguien no escribió su parte, se rellena con algo al azar.
 4. **Lectura:** con ◀︎ ▶︎ pasas los regalos uno por uno en la TV para leerlos en voz alta.
-5. **🗳 Abrir votación:** cada uno marca sus **3 favoritas** (las suyas aparecen bloqueadas). La TV muestra todas las frases numeradas.
+5. **🗳 Abrir votación:** cada uno elige su **favorita** (desde la Oleada 1 es **1 voto** por defecto; el anfitrión puede subirlo a 2 o 3 en ⚙️ *Votos por persona*). Las frases donde escribiste algo aparecen bloqueadas. La TV muestra todas las frases numeradas.
 6. **Cerrar votación** y luego **revelar 3.º → 2.º → 1.º**, con cuenta regresiva en la TV.
 7. **Puntos** a **los 3 autores** de cada frase ganadora: 🥇 **10** · 🥈 **6** · 🥉 **4**. Se suman al revelar el 1.º.
 
@@ -327,10 +328,10 @@ Al reiniciar desde **🧹 Ajustes**, las rondas se borran pero los datos se cons
 4. **Reparto:** roles y **asientos al azar**. Cada celular dice "Siéntate entre X e Y" y la TV dibuja la mesa en círculo con la explicación de los roles. Cada uno **mantiene presionada** su carta para verla; los lobos ven a su manada.
 5. El narrador avanza con **▶︎ Siguiente fase** y tiene un **guion para leer en voz alta** en cada una:
    - 🌙 **Noche, todos a la vez:** los lobos eligen víctima y ven en vivo lo que elige su manada; la Vidente mira una carta; **los demás responden "¿De quién sospechas?"**, así nadie se delata por no tocar el celular.
-   - 🧪 **Turno de la Bruja:** ve a la víctima y puede salvarla o envenenar a alguien (una vez cada poción).
+   - 🧪 **Turno de la Bruja (o 🌿 Yatiri):** ve a la víctima y puede salvarla y/o envenenar a alguien. Desde la Oleada 1 actúa **todas las noches** en un ciclo de 3: la 1.ª noche del ciclo puede las dos, las 2 siguientes solo una.
    - ☀️ **Amanecer:** la TV anuncia a los muertos **con su rol**.
    - 🎖️ **Alcalde** (día 1) → 🗣 **Debate** con temporizador → 🗳 **Votación** en el celular (el alcalde vale doble; con empate, nadie muere) → ⚖️ **Veredicto**, donde la TV muestra **quién votó a quién**.
-   - 🏹 Si muere el **Cazador**, dispara desde su celular. Si muere el **Alcalde**, elige a su sucesor.
+   - 🏹 Si muere el **Cazador**, dispara desde su celular. Si muere el **Alcalde**, elige a su sucesor (si era cazador y alcalde, hace las dos cosas).
 6. **Fin:** gana la aldea cuando mueren todos los lobos, o los lobos cuando igualan a los aldeanos vivos. La TV revela todas las cartas.
    - **Puntos:** **+8** al bando ganador y **+2 extra** a los ganadores que sobrevivieron.
 
@@ -442,6 +443,25 @@ La app manda el enlace de la fiesta en cada petición (header `x-party`) y `acti
 
 ---
 
+## Oleada 1: mejoras tras la fiesta (v0.2.0)
+
+### Instalar (en este orden)
+1. Supabase → **SQL Editor**: corre `supabase/14_oleada1_regalo.sql`, `15_oleada1_impostor.sql`, `16_oleada1_registro.sql` y `17_oleada1_lobo.sql`, uno por uno y **en ese orden**. No borran datos y se pueden correr varias veces.
+2. Publica el código (`git push`).
+
+### Cambios
+- **🎁 El Regalo:** 1 voto por persona por defecto (ajustable a 2 o 3 en ⚙️; el servidor nunca deja "votar todo"). Con 5 o más jugadores no puedes votar ninguna frase donde escribiste; con exactamente 4, solo queda bloqueada la que tú empezaste. Ya no sale "sirve para para…": la app quita el "para" del inicio del uso.
+- **🃏 El Impostor:** el orden de turnos es independiente del reparto. El impostor abre la ronda solo ~12 % de las veces; si no, abre un tripulante (dos con 5 o más jugadores).
+- **📝 Registro:** solo pregunta por el disfraz si está activo *Mejor disfraz* y por el dato curioso si está activo *¿Quién es el personaje?*. Si el anfitrión los activa después, el invitado ve la pregunta arriba en su menú.
+- **🐺 Hombre Lobo:**
+  - Votación con **🙅 No linchar a nadie**: si gana o empata con el más votado, nadie muere.
+  - Cada lobo ve **a quién eligió cada compañero** y quién moriría ahora mismo (muere el más votado por la manada, como siempre).
+  - **Bruja o Yatiri** (se elige en la baraja), con ciclo de 3 noches y pociones sin límite.
+  - El **cazador que también era alcalde** dispara y además elige sucesor.
+- **📺 TV:** QR pequeño "¿Llegaste? Escanea" en la esquina de todos los tableros de juego (`?noqr` lo oculta).
+
+---
+
 ## Cómo funciona el tiempo real aquí
 
 ```
@@ -484,9 +504,23 @@ supabase/
   08_fase7_lobo.sql            Hombre Lobo (etapa 1)
   09_fase8_ausentes_pestanas.sql  ausentes, pestañas, Lobo automático, temporizador del Regalo
   10_fase9_regalo_rapido.sql      El Regalo: tiempo por pregunta y resultados de golpe
+  11_fase10_multifiesta.sql       varias fiestas, anfitriones y juegos a elegir
+  12_hacerme_dueno.sql            convertir tu usuario en dueño
+  13_fase11_temas.sql             tema por fiesta
+  14_oleada1_regalo.sql           El Regalo: votos por persona, autovoto y sin "para" doble
+  15_oleada1_impostor.sql         El Impostor: orden de turnos aleatorio
+  16_oleada1_registro.sql         registro según juegos activos (set_my_costume)
+  17_oleada1_lobo.sql             No linchar, manada, Bruja/Yatiri, cazador-alcalde
 src/
   lib/supabase.js         cliente de Supabase
   lib/urls.js             URLs de registro y dashboard
+  lib/games.js            catálogo de juegos por fiesta
+  lib/themes.js           catálogo de los 8 temas
+  lib/gift.js             limpieza del texto "para qué sirve" (El Regalo)
+  pages/Owner.jsx         panel del dueño (#/owner)
+  pages/HostLogin.jsx     entrar como anfitrión
+  components/ThemePicker.jsx, ThemeSync.jsx  elegir y aplicar el tema
+  components/JoinQrCorner.jsx   QR pequeño para unirse en los tableros de la TV
   hooks/useMe.js          sesión anónima y estado del invitado
   hooks/useLeaderboard.js tabla general en vivo
   hooks/useRealtimeRefresh.js  patrón de tiempo real reutilizable

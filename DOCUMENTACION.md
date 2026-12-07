@@ -1,10 +1,10 @@
 # 📘 Documentación de Party Games
 
-> Estado del proyecto a **2026-12-07** · Versión `0.1.0` · Último commit: *Fase 11: legibilidad en Halloween, cartas secretas y TVs sin color-mix* (2026-11-18)
+> Estado del proyecto a **2026-12-07** · Versión `0.2.0` · Última oleada: *Oleada 1: mejoras tras la fiesta* (rama `oleada-1`, pendiente de unir a `main`)
 >
 > 📝 **Todos los cambios se registran en [CHANGELOG.md](./CHANGELOG.md).** Cada vez que alguien cambie algo en la app, debe agregar una entrada ahí y, si cambia cómo funciona la app, actualizar este documento.
 >
-> 🛠️ **Plan en curso: [PLAN_IMPLEMENTACION.md](./PLAN_IMPLEMENTACION.md) (Oleada 1).** Se ejecuta con un solo prompt en Claude Code y registra su avance en el CHANGELOG.
+> 🛠️ **Plan de mejoras: [PLAN_IMPLEMENTACION.md](./PLAN_IMPLEMENTACION.md).** La Oleada 1 terminó (resumen en el CHANGELOG); el plan quedó vacío, listo para la Oleada 2. Se ejecuta con un solo prompt en Claude Code y registra su avance en el CHANGELOG.
 >
 > Este documento es el resumen para el equipo. La guía de instalación paso a paso y el detalle de cada juego están en el [README.md](./README.md).
 
@@ -22,7 +22,7 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 |---|---|---|
 | 👻 **Invitado** | Su celular (`#/p/<fiesta>/`) | Se registra, espera aprobación, ve su puntaje y juega. |
 | 🔑 **Anfitrión (admin)** | Su celular, misma URL con el interruptor **Admin** | Aprueba invitados, da puntos, lanza y controla los juegos, elige qué muestra la TV. |
-| 📺 **Pantalla / TV** | `#/p/<fiesta>/dashboard` | Tabla general, QR de registro, revelaciones y tableros de cada juego. |
+| 📺 **Pantalla / TV** | `#/p/<fiesta>/dashboard` | Tabla general, QR de registro, revelaciones y tableros de cada juego (con un QR pequeño para unirse en la esquina). |
 | 👑 **Dueño** | `#/owner` | Crea fiestas, les da un enlace y una contraseña de anfitrión. |
 
 ### Juegos incluidos (6)
@@ -32,9 +32,9 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 | 🎭 Mejor disfraz | 3 o más | Toda la noche | Votación por ranking (Borda normalizado) y revelación del podio en la TV. |
 | 🔍 Caza de códigos | 2 o más | Toda la noche | Códigos de 6 caracteres impresos y escondidos; quien los encuentra suma puntos. |
 | 🕵️ ¿Quién es el personaje? | 4 o más | 1–2 min por ronda | Sale un dato curioso anónimo y todos votan de quién es. |
-| 🃏 El Impostor | 3 a 12 | 5–10 min por ronda | Todos tienen la misma palabra menos el impostor. |
-| 🎁 El Regalo | 4 o más | 10–15 min | Frases a ciegas escritas por 3 personas; se vota la mejor. |
-| 🐺 Hombre Lobo | 4 a 18 + narrador | 20–40 min | Roles secretos en el celular, noche simultánea, narrador con guion. |
+| 🃏 El Impostor | 3 a 12 | 5–10 min por ronda | Todos tienen la misma palabra menos el impostor; el orden de turnos es aleatorio y el impostor rara vez abre. |
+| 🎁 El Regalo | 4 o más | 10–15 min | Frases a ciegas escritas por 3 personas; cada uno vota su favorita (1 voto por defecto, 2 o 3 configurable). |
+| 🐺 Hombre Lobo | 4 a 18 + narrador | 20–40 min | Roles secretos en el celular, noche simultánea, narrador con guion; "No linchar", Bruja o Yatiri con ciclo de 3 noches. |
 
 Además: puntos manuales (dar, quitar y deshacer), **tabla congelada** y **resultados finales de la noche**, QR del **wifi** opcional, modo **"⏸️ Me ausento un rato"**, y **8 temas visuales** por fiesta (Fiesta, Halloween, Navidad, Baby shower niño/niña, Revelación de género, Neutro verde, Neutro azul).
 
@@ -95,11 +95,12 @@ partyGames/
 | `games.js` | Catálogo de juegos (nombre, pestaña de admin, modo de TV, jugadores, duración). |
 | `themes.js` | Catálogo de los 8 temas. Probado en `themes.test.js`. |
 | `impostor.js` | Sugerencia de cuántos impostores usar. |
-| `wolfRoles.js` | Roles del Hombre Lobo, baraja sugerida, medidor de balance y guion del narrador. |
+| `gift.js` | `cleanUseText`: quita el "para" inicial del uso en El Regalo. Probado en `gift.test.js`. |
+| `wolfRoles.js` | Roles del Hombre Lobo (Bruja o Yatiri con `roleOf(k, { witchName })`), ciclo de la bruja (`witchCycle`), baraja sugerida, medidor de balance y guion del narrador. Probado en `wolfRoles.test.js`. |
 
 ### Carpeta `src/hooks/`
 
-`useMe` (sesión anónima y estado del invitado), `useLeaderboard`, `useDashboard` (modo de la TV), `useMyGames` (juegos activos para las pestañas), `useCostume`, `useHunt`, `usePersona`, y dos genéricos: `useRealtimeRefresh` y `useLiveRpc`.
+`useMe` (sesión anónima y estado del invitado; `refreshMe()` hace que todas las copias vuelvan a leer `my_status`), `useLeaderboard`, `useDashboard` (modo de la TV), `useMyGames` (juegos activos para las pestañas), `useCostume`, `useHunt`, `usePersona`, y dos genéricos: `useRealtimeRefresh` y `useLiveRpc`.
 
 ### Carpeta `src/components/`
 
@@ -114,7 +115,7 @@ Cada juego tiene una parte para el celular y otra para la TV:
 | Regalo | `GiftGame` | `GiftBoard` |
 | Hombre Lobo | `WolfPlay`, `WolfNarrator` | `WolfBoard` |
 
-Comunes: `LeaderboardList`, `FinalResults`, `ThemePicker`, `ThemeSync` (aplica `data-theme` a la página), `Icon`, `Spinner`.
+Comunes: `LeaderboardList`, `FinalResults`, `JoinQrCorner` (QR pequeño para unirse en los tableros de la TV; `?noqr` lo oculta), `ThemePicker`, `ThemeSync` (aplica `data-theme` a la página), `Icon`, `Spinner`.
 
 ### Panel de admin (`src/pages/admin/`)
 
@@ -132,6 +133,10 @@ Los scripts se corren **en orden** en el SQL Editor de Supabase:
 | `11_fase10_multifiesta.sql` | Varias fiestas, anfitriones, juegos a elegir. |
 | `12_hacerme_dueno.sql` | Convierte a un usuario en dueño (también trae `'Gabriel'`). |
 | `13_fase11_temas.sql` | Tema por fiesta (`events.theme`). |
+| `14_oleada1_regalo.sql` | El Regalo: `votes_per_person`, regla de autovoto, límite de votos y limpieza del "para" (`gift_clean_use`). |
+| `15_oleada1_impostor.sql` | El Impostor: elección del impostor y orden de turnos independientes (con simulación comentada). |
+| `16_oleada1_registro.sql` | Registro según juegos activos: `players.costume_answered`, `set_my_costume`, `party_game_on`. |
+| `17_oleada1_lobo.sql` | Hombre Lobo: No linchar, vista de la manada, Bruja/Yatiri con ciclo de 3 noches, cazador-alcalde con sucesor. |
 
 Del `03` en adelante los scripts **no borran datos** y se pueden correr varias veces. Si se vuelve a correr el 06, 07 u 08, hay que correr después el 09, porque pisan funciones.
 
@@ -171,32 +176,35 @@ Publicar: subir a GitHub y conectar el repo en Vercel con las dos variables de e
 - ✅ **Fases 1 a 11 terminadas** y en el repositorio (ver historial en [CHANGELOG.md](./CHANGELOG.md)).
 - ✅ Seis juegos funcionando, varias fiestas, anfitriones con contraseña y 8 temas.
 - ✅ El rediseño "cartas y stickers" (fase 11) quedó aplicado en celular, TV y panel.
-- 🟡 Pruebas automáticas solo para temas y estilos (`themes.test.js`, `styles.lint.test.js`). La lógica de los juegos está en SQL y no tiene pruebas automáticas.
+- ✅ **Oleada 1 (v0.2.0)** hecha en la rama `oleada-1`: El Regalo con un voto, El Impostor con orden aleatorio, registro según juegos activos, mejoras del Hombre Lobo y QR en los tableros. 🟡 **Falta:** correr los SQL `14` a `17` en Supabase, la prueba manual y unir la rama a `main`.
+- 🟡 Pruebas automáticas para temas y estilos (`themes.test.js`, `styles.lint.test.js`) y para `gift.js` y `wolfRoles.js`. La lógica de los juegos que vive en SQL no tiene pruebas automáticas.
 
 ---
 
 ## 7. Qué hacer después
 
-> 🛠️ **Oleada 1 (mejoras tras la última fiesta):** planificada en [PLAN_IMPLEMENTACION.md](./PLAN_IMPLEMENTACION.md). Incluye El Regalo con un voto y sin "para" doble, orden aleatorio en El Impostor, registro según los juegos activos, "No linchar", manada más clara, cazador-alcalde con sucesor y Bruja/Yatiri en el Hombre Lobo, y el QR en los tableros de la TV.
+> 🛠️ **Oleada 1 terminada** (resumen en [CHANGELOG.md](./CHANGELOG.md)). Las próximas mejoras se agregan en [PLAN_IMPLEMENTACION.md](./PLAN_IMPLEMENTACION.md) como **Oleada 2**.
 
 Ordenado de lo más simple a lo más grande. Al terminar cada punto, anotarlo en [CHANGELOG.md](./CHANGELOG.md).
 
 ### Arreglos de documentación y configuración (rápidos)
 1. **Crear `.env.example`.** El README y la propia app dicen "copia `.env.example`", pero ese archivo no existe en el repo.
 2. **Crear o quitar `.github/workflows/deploy.yml`.** El README (opción B, GitHub Pages) dice que ya existe, pero no está. Si se usa solo Vercel, quitar la mención.
-3. **Actualizar la sección "Estructura" del README:** termina en el script `10_` y no menciona `11`, `12`, `13`, ni archivos nuevos como `Owner.jsx`, `HostLogin.jsx`, `games.js`, `themes.js`, `ThemePicker.jsx` y `ThemeSync.jsx`.
+3. ~~Actualizar la sección "Estructura" del README~~ (hecho en la Oleada 1).
 4. **Marcar el plan de la fase 11 como hecho** (`docs/superpowers/plans/2026-11-18-temas-neobrutal.md` tiene todas las casillas sin marcar aunque el trabajo ya está en el repo) y cambiar el estado del diseño de "borrador para aprobar" a "aprobado".
 5. **Decidir qué hacer con la carpeta `.claude/`**, que no está en git: agregarla o ponerla en `.gitignore`.
 
 ### Mejoras de calidad
-6. **Pruebas de la lógica de juegos:** al menos para `lib/impostor.js` y `lib/wolfRoles.js` (baraja sugerida y balance), que son JavaScript puro y fáciles de probar.
+6. **Pruebas de la lógica de juegos:** `lib/wolfRoles.js` y `lib/gift.js` ya tienen pruebas (Oleada 1); falta `lib/impostor.js`.
 7. **Correr `npm test` en cada push** (por ejemplo con GitHub Actions o en el build de Vercel).
 8. **Probar los temas en pantallas reales** (TV, celulares pequeños), en especial Halloween, que es el único oscuro.
 
 ### Funciones nuevas
 9. **Hombre Lobo, etapa 2:** roles avanzados (Cupido, Tonto, Traidor, Feroz, Infectador, Zorro, Flautista, Anciano, Lobo Blanco y Niña). El README menciona un documento `fase5-hombre-lobo.md` con el diseño, pero **no está en el repo**: hay que encontrarlo y agregarlo.
 10. **Colores personalizados por el anfitrión**, que el diseño de la fase 11 dejó como "posible después".
-11. **Revisar el paso de "hacerme admin / dueño"**, que hoy pide editar el nombre `'Gabriel'` dentro del SQL. Podría ser una pantalla o un script con un parámetro claro.
+11. **Balance del Hombre Lobo:** desde la Oleada 1 la Bruja/Yatiri pesa más (actúa todas las noches) y la baraja sugerida de 9 a 11 jugadores sale 🔴 en el medidor; revisar la sugerencia.
+12. **`admin_update_player` no marca `costume_answered`:** si el anfitrión edita el disfraz de un invitado que no respondió, a ese invitado le sigue saliendo la pregunta.
+13. **Revisar el paso de "hacerme admin / dueño"**, que hoy pide editar el nombre `'Gabriel'` dentro del SQL. Podría ser una pantalla o un script con un parámetro claro.
 
 ### Antes de cada fiesta
 Seguir el checklist del [README.md](./README.md) (secciones 6 y 7): abrir el proyecto de Supabase el mismo día (los gratuitos se pausan tras 7 días sin uso), probar con un invitado de prueba y usar **🧹 Ajustes → Borrar todo** para empezar limpio.
@@ -207,6 +215,6 @@ Seguir el checklist del [README.md](./README.md) (secciones 6 y 7): abrir el pro
 
 - Cada cambio va con una entrada en **[CHANGELOG.md](./CHANGELOG.md)** (fecha, qué cambió, archivos y si hay que correr SQL).
 - Si un cambio toca la base de datos, va en un **script nuevo numerado** en `supabase/` (`14_...sql`, `15_...sql`), que no borre datos y se pueda correr varias veces.
-- Los commits siguen el estilo `Fase N: descripción corta`.
+- Los commits siguen el estilo `Fase N: descripción corta` (en las oleadas, `Oleada N · Tn: descripción corta`).
 - Si un cambio afecta la estructura, las rutas o cómo correr la app, actualizar este documento.
 - Las mejoras grandes se agrupan en **oleadas**: se planifican en [PLAN_IMPLEMENTACION.md](./PLAN_IMPLEMENTACION.md), se ejecutan con subagentes y el avance queda en el CHANGELOG. Al cerrar una oleada, el plan se vacía y queda listo para la siguiente.

@@ -32,6 +32,54 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-07] Oleada 1: mejoras tras la fiesta (v0.2.0)
+**Autor:** Samuel (con ayuda de Claude) · **Rama:** `oleada-1` (sin unir a `main`, sin push)
+
+### Agregado
+- **El Regalo:** ajuste "🗳 Votos por persona" (1, 2 o 3; por defecto 1) en la pestaña 🎁. Nueva `src/lib/gift.js` (`cleanUseText`) con pruebas en `gift.test.js`. (T1)
+- **Registro:** si el anfitrión activa *Mejor disfraz* después, el invitado que no respondió ve arriba de su menú "🎭 ¡Se activó Mejor disfraz! ¿Vienes disfrazado?" (`CostumeQuestion`); si activa *¿Quién es el personaje?*, sube la tarjeta para escribir el dato curioso. `refreshMe()` en `useMe.js`. (T3)
+- **Hombre Lobo:** botón "🙅 No linchar a nadie" (T4.1); la manada ve a quién eligió cada lobo, cuántos votos tiene cada objetivo y un cartel de color con quién moriría ahora mismo (T4.2); nombre del rol **Bruja o Yatiri** (🧪/🌿) elegible en la baraja (T4.3). Nuevo `src/lib/wolfRoles.test.js` (16 pruebas).
+- **TV:** `src/components/JoinQrCorner.jsx`, QR pequeño "¿Llegaste? Escanea" en la esquina de todos los tableros de juego (más pequeño en resultados finales); `?noqr` lo oculta. (T5)
+
+### Cambiado
+- **El Regalo:** 1 voto por persona por defecto. El servidor limita los votos a `least(votos_por_persona, max(1, frases_votables − 1))`, así nunca se puede "votar todo" (con 6 jugadores y el ajuste en 3, el máximo real es 2). Con 1 voto, tocar otra frase cambia el voto. **Autovoto:** con 5 o más jugadores no se puede votar ninguna frase donde uno escribió; con exactamente 4, solo queda bloqueada la que uno empezó (3 opciones reales); con 3 o menos se permitiría. `vote_gift` ahora responde error en vez de ignorar votos inválidos. La pregunta del uso dice "sirve para…". (T1)
+- **Registro:** solo pregunta por el disfraz si *Mejor disfraz* está activo y por el dato curioso si *¿Quién es el personaje?* está activo; la regla la decide también el servidor (`register_player`). La cabecera "Sin disfraz" y `MyFactCard` solo salen con su juego activo. (T3)
+- **Bruja / Yatiri:** pociones sin límite; actúa todas las noches en un **ciclo de 3**: la 1.ª noche del ciclo (1, 4, 7…) puede salvar y envenenar, las 2 siguientes solo una de las dos (validado en el servidor). Celular rediseñado con la regla de la noche, bloques verde/rojo y cartel de lo que va a pasar. Peso de la bruja en el balance 4 → 5. (T4.3)
+- **Guion del narrador:** frases para "No linchar", la manada y el ciclo de la bruja. (T4)
+
+### Arreglado
+- **El Impostor siempre hablaba primero.** Causa: en `admin_impostor_start` la elección del impostor y el orden de turnos usaban dos `row_number() over (order by random())` con la misma definición, que Postgres calcula con un solo ordenamiento, así que salían iguales. Ahora son independientes: un impostor abre solo el 12 % de las veces; si no, abre un tripulante (dos con 5 o más jugadores). (T2)
+- **"que sirve para para…" en El Regalo.** Causa: la frase se arma con "que sirve para " + la respuesta, y la gente respondía "para…". Se quita el "para" / "sirve para" / "es para" inicial en el celular y en el servidor (`gift_clean_use`, también al cerrar la escritura). "paraguas" no se toca. (T1)
+- **Cazador-alcalde sin sucesor.** Causa: en la fase de deberes `wolf_my_view` devolvía una sola acción (primero el disparo). Ahora devuelve `duties` y el celular muestra los dos pickers; `wolf_advance` procesa disparo → sucesor y avisa si el elegido murió por el disparo. Si el cazador mata al alcalde, ese alcalde recibe su propia fase para elegir sucesor. (T4.4)
+- `wolf_resolve_night` ahora solo la puede llamar el narrador. (T4)
+
+### Decisiones tomadas
+- El Regalo: **un voto** por persona por defecto y autovoto prohibido con más de 3 jugadores (con 4, "propia" = la que empezaste). En los demás juegos el autovoto queda igual (en el Lobo se puede votar por uno mismo para alcalde).
+- Hombre Lobo: la regla de la manada **no cambia** (muere el más votado por los lobos; con empate, la app elige); solo se muestra claro.
+- Cazador-alcalde: hace las dos cosas, primero disparo y luego sucesor.
+- Bruja/Yatiri: ciclo de 3 noches `ambas = ((noche − 1) % 3 = 0)`; el nombre se guarda en `wolf_state.config.witch_name`.
+
+**Base de datos:** correr en orden `14_oleada1_regalo.sql`, `15_oleada1_impostor.sql`, `16_oleada1_registro.sql`, `17_oleada1_lobo.sql`. Ninguno se ha corrido todavía: el SQL no tiene pruebas automáticas, así que si algo falla, Supabase dirá la línea.
+**Archivos principales:** `src/components/Gift*.jsx`, `src/pages/admin/Gift.jsx`, `src/lib/gift.js`, `src/pages/Join.jsx`, `src/pages/Home.jsx`, `src/components/PersonaGame.jsx`, `src/hooks/useMe.js`, `src/components/Wolf*.jsx`, `src/pages/admin/Wolf.jsx`, `src/lib/wolfRoles.js`, `src/pages/Dashboard.jsx`, `src/components/JoinQrCorner.jsx`, `src/styles.css`.
+**Funciones SQL nuevas:** `admin_gift_votes`, `gift_clean_use`, `gift_is_mine`, `gift_max_votes`, `party_game_on`, `set_my_costume`, `wolf_witch_name`.
+
+**Commits:** `0b8266d` docs · `1d1075a` T1 · `7e65eb4` T2 · `614df65` T3 · `444d943` T4 · `78cdd66` T5 · cierre (este). Tareas fallidas u omitidas: ninguna.
+**Pruebas:** `npm test` 4 archivos, 36 pruebas en verde; `npm run build` compila (solo el aviso de siempre por el tamaño del chunk).
+
+**Pendiente / notas:**
+- La baraja sugerida del Lobo para 9 jugadores pasa a 🔴 en el medidor por el nuevo peso de la bruja (la de 10 y 11 ya salía 🔴).
+- `admin_update_player` (script 03) no marca `costume_answered`: si el anfitrión edita el disfraz de un invitado que no respondió, a ese invitado le sigue saliendo la pregunta.
+- El layout del QR de la TV no se comprobó en pantalla (solo se revisó el CSS).
+
+**Pruebas manuales pendientes** (después de correr los SQL):
+1. Fiesta sin *Mejor disfraz* ni *Personaje*: el registro solo pide nombre y apodo. Activarlos: aparecen la pregunta del disfraz y la tarjeta del dato en el menú, sin recargar; quien responde "Sí" sale como candidato. Apagarlos: desaparecen.
+2. El Regalo con 5–6 personas: escribir "para espantar…" y ver la frase con un solo "para"; votar: solo 1 frase, tocar otra cambia el voto, las propias bloqueadas. Con el ajuste en 3 y 6 jugadores, máximo 2. Con 4 jugadores, 3 frases votables.
+3. El Impostor con 3 jugadores y con 5 (2 impostores), varias rondas: el primero en hablar cambia y casi nunca es impostor (opcional: correr la simulación comentada al final del `15`).
+4. Hombre Lobo: 2 lobos eligiendo distinto (carteles esperando / dividido / empate / de acuerdo); votar "No linchar" (empate con una persona → nadie muere; con el alcalde ×2 a la persona → muere); Yatiri: noche 1 salvar y envenenar, noches 2 y 3 solo una, noche 4 otra vez ambas; cazador-alcalde muerto de noche elige disparo y sucesor; cazador que dispara al alcalde → ese alcalde elige sucesor.
+5. TV a 1280×720 en cada modo de juego: QR abajo a la derecha sin tapar nada y apuntando a la fiesta correcta; `?noqr` lo oculta en todos los modos.
+
+---
+
 ## [2026-12-07] Plan de la Oleada 1: mejoras tras la última fiesta
 **Autor:** Samuel (con ayuda de Claude)
 
