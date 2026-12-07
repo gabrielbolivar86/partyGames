@@ -3,7 +3,7 @@
 export const ROLES = {
   lobo: {
     name: 'Lobo', emoji: '🐺', team: 'wolves', weight: -6,
-    does: 'Cada noche, con tu manada, eliges a una víctima. De día finges ser un aldeano.',
+    does: 'Cada noche, con tu manada, eligen a una víctima: muere quien tenga más votos de la manada. Voten juntos. De día finges ser un aldeano.',
     wins: 'Ganas cuando los lobos son tantos como los aldeanos vivos.',
   },
   aldeano: {
@@ -17,8 +17,9 @@ export const ROLES = {
     wins: 'Ganas con la aldea.',
   },
   bruja: {
-    name: 'Bruja', emoji: '🧪', team: 'village', weight: 4,
-    does: 'Ves a quién atacaron los lobos. Tienes una poción para salvarlo y otra para envenenar a alguien; cada una se usa una sola vez.',
+    // Actúa todas las noches (ciclo de 3): pesa más que con pociones de un solo uso
+    name: 'Bruja', emoji: '🧪', team: 'village', weight: 5,
+    does: 'Cada noche ves a quién atacaron los lobos. Cada 3 noches puedes salvar y envenenar; en las dos noches siguientes, solo una de las dos.',
     wins: 'Ganas con la aldea.',
   },
   cazador: {
@@ -30,13 +31,36 @@ export const ROLES = {
 
 export const SPECIAL_ORDER = ['lobo', 'vidente', 'bruja', 'cazador']
 
-export function roleOf(key) {
-  return ROLES[key] || { name: key || '?', emoji: '❔', team: 'village', weight: 0, does: '', wins: '' }
+// La bruja se puede llamar "Bruja" o "Yatiri" (wolf_state.config.witch_name); la clave sigue siendo 'bruja'
+export const WITCH_NAMES = ['Bruja', 'Yatiri']
+const WITCH_EMOJI = { Bruja: '🧪', Yatiri: '🌿' }
+
+export function witchName(name) {
+  return name === 'Yatiri' ? 'Yatiri' : 'Bruja'
 }
 
-// Nombre visible (la base de datos devuelve "Lobo", "Bruja"…) → clave
+/** Rol con nombre visible. opts.witchName cambia el nombre (y el emoji) de la bruja. */
+export function roleOf(key, opts = {}) {
+  const r = ROLES[key] || { name: key || '?', emoji: '❔', team: 'village', weight: 0, does: '', wins: '' }
+  if (key !== 'bruja') return r
+  const name = witchName(opts.witchName)
+  return { ...r, name, emoji: WITCH_EMOJI[name] }
+}
+
+// Nombre visible (la base de datos devuelve "Lobo", "Bruja", "Yatiri"…) → clave
 export function keyFromName(name) {
+  if (WITCH_NAMES.includes(name)) return 'bruja'
   return Object.keys(ROLES).find((k) => ROLES[k].name === name) || null
+}
+
+/**
+ * Ciclo de 3 noches de la bruja. Noche 1 del ciclo (1, 4, 7…): salvar y envenenar.
+ * Noches 2 y 3 del ciclo: solo una de las dos. Igual que el servidor: both = ((night - 1) % 3 = 0).
+ */
+export function witchCycle(nightNo) {
+  const n = Math.max(1, Math.floor(Number(nightNo) || 1))
+  const cycleNight = ((n - 1) % 3) + 1
+  return { both: cycleNight === 1, cycleNight, nextBoth: n + 4 - cycleNight }
 }
 
 /** Baraja sugerida para N jugadores, con las razones */
@@ -80,7 +104,7 @@ export function suggestDeck(n) {
 const pct = (k, n) => Math.round((k / n) * 100)
 
 /** Cartas completas (con aldeanos) y balance */
-export function analyzeDeck(deck, n) {
+export function analyzeDeck(deck, n, opts = {}) {
   const specials = SPECIAL_ORDER.reduce((s, k) => s + (deck[k] || 0), 0)
   const aldeanos = Math.max(0, n - specials)
   const full = { ...deck, aldeano: aldeanos }
@@ -90,13 +114,13 @@ export function analyzeDeck(deck, n) {
   if ((deck.lobo || 0) < 1) warnings.push('Debe haber al menos 1 lobo.')
   const wp = n ? (deck.lobo || 0) / n : 0
   if (n >= 6 && (wp < 0.17 || wp > 0.3)) warnings.push(`Los lobos son el ${Math.round(wp * 100)} % (lo recomendado es 20–25 %).`)
-  if (deck.vidente && deck.bruja && n < 9) warnings.push('Vidente + Bruja con menos de 9 jugadores hace muy fuerte a la aldea.')
+  if (deck.vidente && deck.bruja && n < 9) warnings.push(`Vidente + ${roleOf('bruja', opts).name} con menos de 9 jugadores hace muy fuerte a la aldea.`)
 
   let level = 'green'
   let text = 'Equilibrado ✨'
   if (Math.abs(score) > 6) {
     level = 'red'
-    text = score > 0 ? 'La aldea tiene mucho poder: agrega un Lobo o quita un rol especial' : 'Los lobos son muy fuertes: quita un Lobo o agrega Vidente/Bruja'
+    text = score > 0 ? 'La aldea tiene mucho poder: agrega un Lobo o quita un rol especial' : `Los lobos son muy fuertes: quita un Lobo o agrega Vidente/${roleOf('bruja', opts).name}`
   } else if (Math.abs(score) > 3) {
     level = 'yellow'
     text = score > 0 ? 'Se inclina un poco hacia la aldea' : 'Se inclina un poco hacia los lobos'
@@ -107,7 +131,7 @@ export function analyzeDeck(deck, n) {
 export const PHASES = {
   dealt: { emoji: '🃏', label: 'Reparto', tv: 'Miren su carta en secreto (mantener presionado)', player: 'Mantén presionada tu carta para verla. Que nadie más la vea.' },
   night: { emoji: '🌙', label: 'Noche', tv: 'Todos miren su celular y respondan', player: 'Es de noche. Mira tu celular y responde sin que nadie vea.' },
-  night_witch: { emoji: '🧪', label: 'Noche · turno de la bruja', tv: 'La noche continúa… sigan mirando su celular', player: 'La noche continúa…' },
+  night_witch: { emoji: '🧪', label: 'Noche · turno de la Bruja', tv: 'La noche continúa… sigan mirando su celular', player: 'La noche continúa…' },
   dawn: { emoji: '☀️', label: 'Amanecer', tv: 'La aldea despierta…', player: 'La aldea despierta. Mira la pantalla.' },
   mayor: { emoji: '🎖️', label: 'Elección de alcalde', tv: 'Voten en su celular: el alcalde vale doble', player: 'Vota quién será el alcalde (su voto vale doble).' },
   debate: { emoji: '🗣', label: 'Debate', tv: '¿Quién es lobo? Los muertos no hablan', player: 'Debatan quién es lobo. Si estás muerto, no hables.' },
@@ -117,15 +141,26 @@ export const PHASES = {
   finished: { emoji: '🏁', label: 'Fin de la partida', tv: '', player: '' },
 }
 
-// Guion que lee el narrador en cada fase
-export function narratorScript(phase, v) {
+/** Fase con el nombre elegido para la bruja (y su emoji) */
+export function phaseOf(phase, opts = {}) {
+  const p = PHASES[phase] || {}
+  if (phase !== 'night_witch') return p
+  const w = roleOf('bruja', opts)
+  return { ...p, emoji: w.emoji, label: `Noche · turno de la ${w.name}` }
+}
+
+// Guion que lee el narrador en cada fase (v = vista del narrador: night_no, witch_name, witch_cycle…)
+export function narratorScript(phase, v = {}) {
+  const w = roleOf('bruja', { witchName: v.witch_name })
   switch (phase) {
     case 'dealt':
       return 'Cada uno mire su carta en secreto (mantener presionado). Siéntense donde dice su celular. Cuando todos la hayan visto: "La aldea se va a dormir…"'
     case 'night':
-      return `🌙 "Noche ${v.night_no}. Todos cierren los ojos… y miren su celular. Lobos: elijan a su víctima. Vidente: elige a quién investigar. Los demás: respondan de quién sospechan, así nadie se delata."`
-    case 'night_witch':
-      return '🧪 "La bruja despierta… ve a quién atacaron los lobos. ¿Usará sus pociones?" (todos siguen mirando su celular)'
+      return `🌙 "Noche ${v.night_no}. Todos cierren los ojos… y miren su celular. Lobos, pónganse de acuerdo en silencio: muere quien tenga más votos. Vidente: elige a quién investigar. Los demás: respondan de quién sospechan, así nadie se delata."`
+    case 'night_witch': {
+      const c = witchCycle(v.night_no)
+      return `${w.emoji} "La ${w.name} despierta… ve a quién atacaron los lobos. ¿Usará sus pociones?" (todos siguen mirando su celular) · ${c.both ? 'Esta noche puede salvar y envenenar.' : 'Esta noche puede hacer solo una: salvar o envenenar.'}`
+    }
     case 'dawn':
       return '☀️ "La aldea despierta…" Lee en voz alta quién murió (o que no hubo bajas). Los muertos no pueden hablar más.'
     case 'mayor':
@@ -133,11 +168,13 @@ export function narratorScript(phase, v) {
     case 'debate':
       return '🗣 "¿Quién es lobo? Tienen unos minutos para debatir." Cuando termine el tiempo, pasa a la votación.'
     case 'vote':
-      return '🗳 "Voten en su celular a quién linchar." Cuando todos votaron, cierra la votación.'
+      return '🗳 "Voten en su celular a quién linchar, o 🙅 no linchar a nadie." Si "No linchar" gana o empata, nadie muere. Cuando todos votaron, cierra la votación.'
     case 'verdict':
-      return '⚖️ Lee el resultado: a quién lincharon y qué era. Luego: "La aldea se va a dormir…"'
+      return v.last_result?.skipped
+        ? '⚖️ "La aldea decidió no linchar a nadie." Luego: "La aldea se va a dormir…"'
+        : '⚖️ Lee el resultado: a quién lincharon y qué era (o que hubo empate). Luego: "La aldea se va a dormir…"'
     case 'duty':
-      return '🏹 Espera a que el cazador dispare o el alcalde elija sucesor en su celular, y luego avanza.'
+      return '🏹 Espera a que el cazador dispare y/o el alcalde elija sucesor en su celular (si era las dos cosas, hace las dos), y luego avanza.'
     default:
       return ''
   }

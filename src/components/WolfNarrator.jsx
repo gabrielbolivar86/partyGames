@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import { useLiveRpc } from '../hooks/useLiveRpc'
 import { useCountdown } from '../hooks/usePersona'
-import { ROLES, SPECIAL_ORDER, roleOf, suggestDeck, analyzeDeck, PHASES, narratorScript } from '../lib/wolfRoles'
+import { SPECIAL_ORDER, WITCH_NAMES, roleOf, suggestDeck, analyzeDeck, phaseOf, narratorScript } from '../lib/wolfRoles'
 import { WolfResult } from './WolfPlay'
 
 /** Panel del narrador: ve todos los roles, controla las fases y lee el guion. */
@@ -88,18 +88,21 @@ function DeckEditor({ v, busy, call }) {
   const n = v.seats.length
   const sug = useMemo(() => suggestDeck(n), [n])
   const [deck, setDeck] = useState(sug.deck)
-  const a = analyzeDeck(deck, n)
   const cfg = v.config || {}
+  const [witch, setWitch] = useState(cfg.witch_name === 'Yatiri' ? 'Yatiri' : 'Bruja')
+  const wn = { witchName: witch }
+  const a = analyzeDeck(deck, n, wn)
   const [debate, setDebate] = useState(Math.round((cfg.debate || 240) / 60))
   const [mayor, setMayor] = useState(cfg.mayor ?? n >= 12)
   const [pub, setPub] = useState(cfg.public_deck ?? true)
   useEffect(() => { setDeck(sug.deck) }, [n]) // eslint-disable-line
+  useEffect(() => { setWitch(cfg.witch_name === 'Yatiri' ? 'Yatiri' : 'Bruja') }, [cfg.witch_name])
 
   const inc = (k, d) => setDeck((x) => ({ ...x, [k]: Math.max(0, (x[k] || 0) + d) }))
 
   async function deal() {
-    await call('wolf_set_config', { p_config: { debate: Number(debate) * 60, mayor, public_deck: pub } })
-    await call('wolf_deal', { p_deck: deck }, `¿Repartir ${n} cartas? (${Object.entries(a.full).filter(([, c]) => c).map(([k, c]) => `${c} ${roleOf(k).name}`).join(', ')})`)
+    await call('wolf_set_config', { p_config: { debate: Number(debate) * 60, mayor, public_deck: pub, witch_name: witch } })
+    await call('wolf_deal', { p_deck: deck }, `¿Repartir ${n} cartas? (${Object.entries(a.full).filter(([, c]) => c).map(([k, c]) => `${c} ${roleOf(k, wn).name}`).join(', ')})`)
   }
 
   return (
@@ -113,7 +116,7 @@ function DeckEditor({ v, busy, call }) {
       <div className="deck-editor">
         {SPECIAL_ORDER.map((k) => (
           <div key={k} className="deck-row">
-            <span>{ROLES[k].emoji} {ROLES[k].name}</span>
+            <span>{roleOf(k, wn).emoji} {roleOf(k, wn).name}</span>
             <div className="row nowrap">
               <button className="btn small" onClick={() => inc(k, -1)} disabled={!deck[k]}>−</button>
               <b className="deck-n">{deck[k] || 0}</b>
@@ -121,7 +124,7 @@ function DeckEditor({ v, busy, call }) {
             </div>
           </div>
         ))}
-        <div className="deck-row muted"><span>{ROLES.aldeano.emoji} Aldeanos (automático)</span><b className="deck-n">{a.aldeanos}</b></div>
+        <div className="deck-row muted"><span>{roleOf('aldeano').emoji} Aldeanos (automático)</span><b className="deck-n">{a.aldeanos}</b></div>
       </div>
 
       <div className={`balance ${a.level}`}>⚖️ {a.text} <span className="small">({a.score > 0 ? '+' : ''}{a.score})</span></div>
@@ -129,6 +132,11 @@ function DeckEditor({ v, busy, call }) {
       <button className="link-btn" onClick={() => setDeck(sug.deck)}>↺ Restablecer sugerida</button>
 
       <div className="wolf-opts">
+        <label className="pts-field">{roleOf('bruja', wn).emoji} Nombre del rol de la bruja
+          <select value={witch} onChange={(e) => setWitch(e.target.value)}>
+            {WITCH_NAMES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
         <label className="check"><input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} /> 🎖️ Elegir alcalde el día 1 (voto doble)</label>
         <label className="check"><input type="checkbox" checked={pub} onChange={(e) => setPub(e.target.checked)} /> 👁 Baraja pública (todos ven qué roles hay)</label>
         <label className="pts-field">🗣 Minutos de debate
@@ -143,8 +151,12 @@ function DeckEditor({ v, busy, call }) {
   )
 }
 
+const DUTY_LABEL = { shoot: 'falta disparo', successor: 'falta sucesor' }
+
 function NarratorGame({ v, busy, call }) {
-  const p = PHASES[v.phase] || {}
+  const wn = { witchName: v.witch_name }
+  const p = phaseOf(v.phase, wn)
+  const witch = roleOf('bruja', wn)
   const offset = useMemo(() => (v.now ? new Date(v.now).getTime() - Date.now() : 0), [v.now])
   const left = useCountdown(v.ends_at, offset)
   const seen = v.seats.filter((s) => s.seen).length
@@ -160,7 +172,10 @@ function NarratorGame({ v, busy, call }) {
     return false
   }
   const waiting = v.seats.filter(needs)
-  const done = waiting.filter((s) => s.acted).length
+  // En 'duty' un muerto puede tener dos deberes: solo cuenta como listo si no le falta ninguno
+  const isDone = (s) => (v.phase === 'duty' ? (s.duty_missing || []).length === 0 : s.acted)
+  const done = waiting.filter(isDone).length
+  const skips = v.phase === 'vote' ? v.actions.filter((a) => a.skip).length : 0
 
   return (
     <>
@@ -172,13 +187,37 @@ function NarratorGame({ v, busy, call }) {
 
       {v.phase === 'dealt' && <p className="small">👁 {seen}/{v.seats.length} ya vieron su carta</p>}
       {waiting.length > 0 && <p className="small">✍️ Respondieron: <b>{done}/{waiting.length}</b></p>}
+      {v.phase === 'night' && v.pack?.length > 0 && (
+        <div className="small">🐺 Manada: {v.pack.map((w) => `${w.name}${w.away ? ' ⏸️' : ''} → ${w.choice || '…'}`).join(' · ')}</div>
+      )}
       {(v.phase === 'night' || v.phase === 'night_witch') && (
-        <p className="small">🐺 Víctima de la manada: <b>{v.victim || 'aún nadie'}</b>
-          {v.phase === 'night_witch' && v.witch_actions?.length > 0 && <> · 🧪 {v.witch_actions.map((w) => `${w.kind === 'heal' ? 'salva a' : 'envenena a'} ${w.target}`).join(', ')}</>}
-        </p>
+        <p className="small">🐺 {v.phase === 'night' ? 'Moriría ahora mismo' : 'Víctima de la manada'}: <b>{v.victim || 'aún nadie'}</b></p>
+      )}
+      {v.phase === 'night_witch' && (
+        <div className="small">
+          <div>{witch.emoji} {witch.name} · {v.witch_cycle?.both_allowed ? '🌕 noche de salvar y envenenar' : '🌗 noche de solo una (salvar o envenenar)'}</div>
+          <div className="witch-tags">
+            {(v.witch_actions || []).map((w) => (
+              <span key={w.kind} className={`witch-tag ${w.kind === 'heal' ? 'heal' : 'poison'}`}>
+                {w.kind === 'heal' ? `💚 ${witch.name} salva a ${w.target}` : `☠️ ${witch.name} envenena a ${w.target}`}
+              </span>
+            ))}
+            {!v.witch_actions?.length && <span className="muted">Aún no eligió nada</span>}
+          </div>
+        </div>
+      )}
+      {v.phase === 'vote' && <p className="small">🙅 No linchar: <b>{skips}</b> {skips === 1 ? 'voto' : 'votos'}</p>}
+      {v.phase === 'duty' && (
+        <ul className="small duty-list">
+          {waiting.map((s) => (
+            <li key={s.id}><b>{s.name}</b>: {(s.duty_missing || []).length
+              ? s.duty_missing.map((d) => DUTY_LABEL[d] || d).join(' · ')
+              : '✅ listo'}</li>
+          ))}
+        </ul>
       )}
       {['dawn', 'verdict', 'debate', 'mayor'].includes(v.phase) && v.last_result && <WolfResult r={v.last_result} />}
-      {(v.phase === 'mayor' || v.phase === 'vote' || v.phase === 'night') && v.actions.length > 0 && (
+      {(v.phase === 'mayor' || v.phase === 'vote' || v.phase === 'night' || v.phase === 'duty') && v.actions.length > 0 && (
         <details className="small"><summary>Ver respuestas ({v.actions.length})</summary>
           <ul>{v.actions.map((a, i) => <li key={i}>{a.actor} → {a.target} <span className="muted">({a.kind})</span></li>)}</ul>
         </details>
@@ -212,11 +251,11 @@ function SeatList({ v, call }) {
       )}
       <ul className="narr-seats">
         {v.seats.map((s) => {
-          const r = roleOf(s.role)
+          const r = roleOf(s.role, { witchName: v.witch_name })
           return (
             <li key={s.id} className={`${s.alive ? '' : 'dead'} ${s.alive && s.away ? 'away' : ''}`}>
               <span className="seat-n">{s.seat}</span>
-              <span className="grow"><b>{s.name}</b>{s.mayor ? ' 🎖️' : ''}{s.alive && s.away ? ' ⏸️' : ''} <span className="small muted">{r.emoji} {r.name}{s.role === 'bruja' ? ` (${s.heal_left ? '💚' : '·'}${s.kill_left ? '☠️' : '·'})` : ''}</span></span>
+              <span className="grow"><b>{s.name}</b>{s.mayor ? ' 🎖️' : ''}{s.alive && s.away ? ' ⏸️' : ''} <span className="small muted">{r.emoji} {r.name}</span></span>
               {s.alive && (s.acted ? <span title="respondió">✅</span> : null)}
               {call && s.alive && (s.away
                 ? <>

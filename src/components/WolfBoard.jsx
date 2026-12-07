@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveRpc } from '../hooks/useLiveRpc'
 import { useCountdown } from '../hooks/usePersona'
-import { ROLES, roleOf, PHASES } from '../lib/wolfRoles'
+import { roleOf, phaseOf } from '../lib/wolfRoles'
 import { WolfResult } from './WolfPlay'
 
 const ORDER = ['lobo', 'vidente', 'bruja', 'cazador', 'aldeano']
@@ -9,6 +9,9 @@ const ORDER = ['lobo', 'vidente', 'bruja', 'cazador', 'aldeano']
 // Pantalla del Hombre Lobo: fase, mesa en círculo, baraja con cartas tachadas, resultados
 export default function WolfBoard() {
   const { data: v } = useLiveRpc('wolf_public_view', ['wolf_state'], { debounceMs: 150 })
+  // Nombre elegido para la bruja ("Bruja" o "Yatiri")
+  const { data: witchName } = useLiveRpc('wolf_witch_name', ['wolf_state'], { debounceMs: 300 })
+  const wn = { witchName }
   const offset = useMemo(() => (v?.now ? new Date(v.now).getTime() - Date.now() : 0), [v?.now])
   const left = useCountdown(v?.ends_at, offset)
 
@@ -26,7 +29,7 @@ export default function WolfBoard() {
     )
   }
 
-  const p = PHASES[v.phase] || {}
+  const p = phaseOf(v.phase, wn)
   const finished = v.status === 'finished'
   const isNight = v.phase === 'night' || v.phase === 'night_witch'
 
@@ -45,11 +48,11 @@ export default function WolfBoard() {
       </div>
 
       <div className="wolf-body">
-        <Circle players={v.players} showVotes={v.phase === 'vote' || v.phase === 'mayor'} />
+        <Circle players={v.players} showVotes={v.phase === 'vote' || v.phase === 'mayor'} wn={wn} />
         <aside className="wolf-side">
-          {v.phase === 'dealt' && v.deck && <Explain deck={v.deck} />}
+          {v.phase === 'dealt' && v.deck && <Explain deck={v.deck} wn={wn} />}
           {v.last_result && ['dawn', 'verdict', 'mayor', 'debate', 'duty', 'finished'].includes(v.phase) && <WolfResult r={v.last_result} big />}
-          {v.deck && v.phase !== 'dealt' && <DeckProgress deck={v.deck} players={v.players} />}
+          {v.deck && v.phase !== 'dealt' && <DeckProgress deck={v.deck} players={v.players} wn={wn} />}
           {(v.phase === 'vote' || v.phase === 'mayor') && (
             <div className="reveal-sub">🗳 {v.players.filter((x) => x.voted).length} de {v.players.filter((x) => x.alive).length} votaron</div>
           )}
@@ -59,14 +62,14 @@ export default function WolfBoard() {
   )
 }
 
-function Circle({ players, showVotes }) {
+function Circle({ players, showVotes, wn }) {
   const n = players.length || 1
   return (
     <div className="wolf-circle">
       <div className="wolf-campfire">🔥</div>
       {players.map((pl, i) => {
         const ang = (i / n) * 2 * Math.PI - Math.PI / 2
-        const r = roleOf(pl.role)
+        const r = roleOf(pl.role, wn)
         return (
           <div key={pl.id} className={`wolf-seat ${pl.alive ? '' : 'dead'}`}
             style={{ left: `${50 + 42 * Math.cos(ang)}%`, top: `${50 + 42 * Math.sin(ang)}%` }}>
@@ -83,35 +86,41 @@ function Circle({ players, showVotes }) {
 }
 
 // Baraja con cartas tachadas a medida que muere cada rol (no revela nada nuevo: los muertos ya son públicos)
-function DeckProgress({ deck, players }) {
+function DeckProgress({ deck, players, wn }) {
   const dead = {}
   players.filter((p) => !p.alive && p.role).forEach((p) => { dead[p.role] = (dead[p.role] || 0) + 1 })
   return (
     <div className="deck-progress">
       <h3>🃏 Baraja en juego</h3>
-      {ORDER.filter((k) => deck[k]).map((k) => (
-        <div key={k} className="deck-line">
-          <span className="deck-name">{ROLES[k].name}</span>
-          <span>{Array.from({ length: deck[k] }, (_, i) => (
-            <span key={i} className={`deck-card ${i < (dead[k] || 0) ? 'gone' : ''}`}>{ROLES[k].emoji}</span>
-          ))}</span>
-        </div>
-      ))}
+      {ORDER.filter((k) => deck[k]).map((k) => {
+        const r = roleOf(k, wn)
+        return (
+          <div key={k} className="deck-line">
+            <span className="deck-name">{r.name}</span>
+            <span>{Array.from({ length: deck[k] }, (_, i) => (
+              <span key={i} className={`deck-card ${i < (dead[k] || 0) ? 'gone' : ''}`}>{r.emoji}</span>
+            ))}</span>
+          </div>
+        )
+      })}
       <div className="small muted">Vivos: {players.filter((p) => p.alive).length} · Muertos: {players.filter((p) => !p.alive).length}</div>
     </div>
   )
 }
 
-function Explain({ deck }) {
+function Explain({ deck, wn }) {
   return (
     <div className="wolf-explain">
       <h3>📜 Roles en esta partida</h3>
-      {ORDER.filter((k) => deck[k]).map((k) => (
-        <div key={k} className="explain-role">
-          <span className="explain-emoji">{ROLES[k].emoji}</span>
-          <div><b>{ROLES[k].name} ×{deck[k]}</b><div className="small">{ROLES[k].does}</div></div>
-        </div>
-      ))}
+      {ORDER.filter((k) => deck[k]).map((k) => {
+        const r = roleOf(k, wn)
+        return (
+          <div key={k} className="explain-role">
+            <span className="explain-emoji">{r.emoji}</span>
+            <div><b>{r.name} ×{deck[k]}</b><div className="small">{r.does}</div></div>
+          </div>
+        )
+      })}
       <div className="small muted">Mantén presionada tu carta para verla · De día se vota en el celular · Los muertos no hablan</div>
     </div>
   )

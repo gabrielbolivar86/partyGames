@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, errorMessage } from '../../lib/supabase'
 import { useLiveRpc } from '../../hooks/useLiveRpc'
-import { PHASES } from '../../lib/wolfRoles'
+import { PHASES, WITCH_NAMES, roleOf } from '../../lib/wolfRoles'
 
 const STATUS = { none: 'Sin partida', lobby: 'Mesa abierta', setup: 'Preparando baraja', playing: 'En juego', finished: 'Terminada' }
 
@@ -58,6 +58,8 @@ export default function WolfAdmin({ players, dashboardMode }) {
           </>
         )}
 
+        <WitchNamePicker locked={ov.status === 'playing'} call={call} busy={busy} />
+
         <div className="row" style={{ marginTop: 10 }}>
           {dashboardMode !== 'wolf'
             ? <button className="btn small" onClick={() => call('admin_set_dashboard', { p_mode: 'wolf' })}>📺 Mostrar en pantalla</button>
@@ -66,6 +68,21 @@ export default function WolfAdmin({ players, dashboardMode }) {
       </section>
       <WolfSettings settings={ov.settings} onSaved={refresh} />
     </>
+  )
+}
+
+// Nombre del rol de la bruja para la baraja: "Bruja" o "Yatiri" (el narrador también lo puede cambiar al repartir)
+function WitchNamePicker({ locked, call, busy }) {
+  const { data: name } = useLiveRpc('wolf_witch_name', ['wolf_state'])
+  const current = name === 'Yatiri' ? 'Yatiri' : 'Bruja'
+  return (
+    <label className="pts-field">{roleOf('bruja', { witchName: current }).emoji} Nombre del rol de la bruja
+      <select value={current} disabled={locked || busy}
+        onChange={(e) => call('wolf_set_config', { p_config: { witch_name: e.target.value } })}>
+        {WITCH_NAMES.map((x) => <option key={x} value={x}>{x}</option>)}
+      </select>
+      {locked && <span className="small muted">Se cambia antes de repartir (hay una partida en curso).</span>}
+    </label>
   )
 }
 
