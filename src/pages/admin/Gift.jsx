@@ -71,6 +71,7 @@ export default function GiftAdmin({ players, dashboardMode }) {
               <div><b>{ov.voters_done}</b><span>ya votaron</span></div>
               <div><b>{ov.count}</b><span>frases</span></div>
             </div>
+            {ov.max_votes != null && <p className="hint">Cada quien vota {ov.max_votes === 1 ? '1 frase' : `hasta ${ov.max_votes} frases`} (no las propias).</p>}
             <button className="btn danger wide" disabled={busy} onClick={() => call('admin_gift_close_vote', {}, '¿Cerrar la votación y mostrar los ganadores?')}>🏆 Cerrar votación y mostrar ganadores</button>
           </>
         )}
@@ -177,7 +178,11 @@ function GiftSettings({ settings, onSaved }) {
   async function save() {
     const r1 = await supabase.rpc('admin_gift_settings', { p1: Number(s.p1), p2: Number(s.p2), p3: Number(s.p3) })
     const r2 = await supabase.rpc('admin_gift_timer', { p_seconds: Number(s.seconds) })
-    const error = r1.error || r2.error
+    // Los votos solo se mandan si cambiaron (no se pueden cambiar con la votación abierta)
+    const r3 = settings.votes != null && Number(s.votes) !== Number(settings.votes)
+      ? await supabase.rpc('admin_gift_votes', { p_n: Number(s.votes) })
+      : {}
+    const error = r1.error || r2.error || r3.error
     setMsg(error ? { type: 'error', text: errorMessage(error) } : { type: 'ok', text: 'Guardado' })
     onSaved()
   }
@@ -188,10 +193,18 @@ function GiftSettings({ settings, onSaved }) {
   )
   return (
     <section className="card form">
-      <h3>Tiempo y puntos</h3>
+      <h3>Tiempo, votos y puntos</h3>
       <label className="pts-field">⏱ Segundos por pregunta (0 = sin tiempo)
         <input type="number" min="0" max="600" value={s.seconds} onChange={(e) => setS({ ...s, seconds: e.target.value })} />
       </label>
+      <label className="pts-field">🗳 Votos por persona
+        <select value={s.votes ?? 1} onChange={(e) => setS({ ...s, votes: e.target.value })}>
+          <option value="1">1 (recomendado)</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+      </label>
+      <p className="hint">Con 1 voto cada quien elige su frase favorita y el podio sale más claro. Nadie vota sus propias frases y nunca se puede votar todo: con pocos jugadores el límite baja solo.</p>
       <div className="pts-grid three">{field('p1', '🥇 1.º')}{field('p2', '🥈 2.º')}{field('p3', '🥉 3.º')}</div>
       <p className="hint">Se dan a <b>los 3 autores</b> de cada frase ganadora (quien eligió el objeto, el uso y la reacción). Se suman al cerrar la votación.</p>
       {msg && <div className={msg.type === 'error' ? 'error' : 'success'}>{msg.text}</div>}
