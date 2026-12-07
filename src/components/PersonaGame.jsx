@@ -99,7 +99,9 @@ function Revealed({ round, settings }) {
 // Tarjeta "Mis datos curiosos": varios por persona, con ideas y explicación clara
 const MAX_FACTS = 2
 
-export function MyFactCard() {
+// highlight: el juego está activo; si el invitado aún no tiene datos, la tarjeta
+// sube al principio del menú (order: -1 dentro de la grilla .content) con un aviso.
+export function MyFactCard({ highlight = false }) {
   const { data, refresh } = usePersonaRpc('get_persona_status')
   const [editing, setEditing] = useState(null) // null | 'new' | id del dato
   const [text, setText] = useState('')
@@ -109,6 +111,7 @@ export function MyFactCard() {
 
   const facts = data.my_facts || []
   const canAdd = facts.length < MAX_FACTS
+  const prompt = highlight && facts.length === 0
 
   function open(fact) {
     setEditing(fact ? fact.id : 'new')
@@ -134,10 +137,12 @@ export function MyFactCard() {
   }
 
   return (
-    <section className="card form soon">
-      <h3><Icon name="IconSparkles" />Mis datos curiosos <span className="muted small">{facts.length}/{MAX_FACTS}</span></h3>
+    <section className={`card form ${prompt ? '' : 'soon'}`} style={prompt ? { order: -1 } : undefined}>
+      {prompt
+        ? <h3>🕵️ Se activó ¿Quién es el personaje? Escribe un dato curioso para jugar</h3>
+        : <h3><Icon name="IconSparkles" />Mis datos curiosos <span className="muted small">{facts.length}/{MAX_FACTS}</span></h3>}
 
-      {facts.length === 0 && editing === null && (
+      {facts.length === 0 && editing === null && !prompt && (
         <p className="muted">Aún no tienes datos.</p>
       )}
 

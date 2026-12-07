@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ThemeIcon } from '../components/Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import FactTips from '../components/FactTips'
+import { gameEnabled } from '../lib/games'
 
 export default function Join({ party, notice, clearNotice, onDone }) {
   const [tab, setTab] = useState('new')
@@ -23,12 +24,15 @@ export default function Join({ party, notice, clearNotice, onDone }) {
         <button className={tab === 'link' ? 'active' : ''} onClick={() => setTab('link')}>Ya tengo perfil</button>
       </div>
 
-      {tab === 'new' ? <RegisterForm onDone={onDone} /> : <LinkForm partyId={party?.id} onDone={onDone} />}
+      {tab === 'new' ? <RegisterForm party={party} onDone={onDone} /> : <LinkForm partyId={party?.id} onDone={onDone} />}
     </div>
   )
 }
 
-function RegisterForm({ onDone }) {
+function RegisterForm({ party, onDone }) {
+  // Solo se pregunta lo que usan los juegos activos de la fiesta
+  const askCostume = gameEnabled(party?.games, 'costume')
+  const askFact = gameEnabled(party?.games, 'persona')
   const [form, setForm] = useState({
     name: '', nickname: '', hasCostume: true, costume: '', funFact: '',
   })
@@ -43,10 +47,10 @@ function RegisterForm({ onDone }) {
     const { data, error } = await supabase.rpc('register_player', {
       p_name: form.name,
       p_nickname: form.nickname,
-      p_has_costume: form.hasCostume,
-      p_costume: form.costume,
-      p_fun_fact: form.funFact,
-      p_fun_fact_opt_in: form.funFact.trim() !== '',
+      p_has_costume: askCostume && form.hasCostume,
+      p_costume: askCostume ? form.costume : '',
+      p_fun_fact: askFact ? form.funFact : '',
+      p_fun_fact_opt_in: askFact && form.funFact.trim() !== '',
     })
     setSending(false)
     if (error) setError(errorMessage(error))
@@ -65,27 +69,31 @@ function RegisterForm({ onDone }) {
         <input value={form.nickname} onChange={set('nickname')} maxLength={30} placeholder="Cómo te dicen" />
       </label>
 
-      <div className="toggle-row">
-        <span>¿Vienes disfrazado?</span>
-        <div className="seg">
-          <button type="button" className={form.hasCostume ? 'active' : ''} onClick={() => setForm({ ...form, hasCostume: true })}>Sí</button>
-          <button type="button" className={!form.hasCostume ? 'active' : ''} onClick={() => setForm({ ...form, hasCostume: false })}>No</button>
+      {askCostume && <>
+        <div className="toggle-row">
+          <span>¿Vienes disfrazado?</span>
+          <div className="seg">
+            <button type="button" className={form.hasCostume ? 'active' : ''} onClick={() => setForm({ ...form, hasCostume: true })}>Sí</button>
+            <button type="button" className={!form.hasCostume ? 'active' : ''} onClick={() => setForm({ ...form, hasCostume: false })}>No</button>
+          </div>
         </div>
-      </div>
-      {form.hasCostume && (
-        <label>¿De qué vienes disfrazado? *
-          <input value={form.costume} onChange={set('costume')} maxLength={80} required placeholder="Ej. Momia egipcia" />
-        </label>
-      )}
-      {!form.hasCostume && <p className="hint">Sin disfraz no compites por el mejor disfraz, pero juegas todo lo demás.</p>}
+        {form.hasCostume && (
+          <label>¿De qué vienes disfrazado? *
+            <input value={form.costume} onChange={set('costume')} maxLength={80} required placeholder="Ej. Momia egipcia" />
+          </label>
+        )}
+        {!form.hasCostume && <p className="hint">Sin disfraz no compites por el mejor disfraz, pero juegas todo lo demás.</p>}
+      </>}
 
-      <div className="fact-block">
-        <label>Un dato curioso o anécdota tuya <span className="muted small">(opcional)</span>
-          <textarea value={form.funFact} onChange={set('funFact')} maxLength={200} rows={3}
-            placeholder="Escribe tu dato aquí…" />
-        </label>
-        <FactTips />
-      </div>
+      {askFact && (
+        <div className="fact-block">
+          <label>Un dato curioso o anécdota tuya <span className="muted small">(opcional)</span>
+            <textarea value={form.funFact} onChange={set('funFact')} maxLength={200} rows={3}
+              placeholder="Escribe tu dato aquí…" />
+          </label>
+          <FactTips />
+        </div>
+      )}
 
       {error && <div className="error">{error}</div>}
       <button className="btn primary" disabled={sending}>{sending ? 'Enviando…' : 'Entrar a la fiesta'}</button>
