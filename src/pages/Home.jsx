@@ -12,6 +12,8 @@ import ImpostorGame from '../components/ImpostorGame'
 import GiftGame from '../components/GiftGame'
 import WolfPlay from '../components/WolfPlay'
 import { gameEnabled } from '../lib/games'
+import { refreshMe } from '../hooks/useMe'
+import { useCostume } from '../hooks/useCostume'
 
 // Juegos que pueden aparecer como pestaña
 const GAMES = {
@@ -32,7 +34,8 @@ const label = (g) => (g.id === 'wolf' && g.narrator ? 'Narrar' : GAMES[g.id].sho
 export default function Home({ me }) {
   const { data: mg, refresh: refreshGames } = useMyGames()
   const dash = useDashboard()
-  const partyGames = dash.data?.games
+  // Juegos activos de la fiesta (en vivo desde la pantalla; mientras carga, los de my_status)
+  const partyGames = dash.data ? dash.data.games : me.party?.games
   const all = (mg?.games || []).filter((g) => gameEnabled(partyGames, g.id))
   const games = all.filter((g) => GAMES[g.id])
   const onMenu = { codes: all.some((g) => g.id === 'codes'), costume: all.some((g) => g.id === 'costume') }
@@ -70,7 +73,7 @@ export default function Home({ me }) {
           </main>
         </div>
       ) : (
-        <Menu me={me} games={games} onMenu={onMenu} away={away} setOpen={setOpen} refreshGames={refreshGames} />
+        <Menu me={me} partyGames={partyGames} games={games} onMenu={onMenu} away={away} setOpen={setOpen} refreshGames={refreshGames} />
       )}
     </>
   )
@@ -118,19 +121,29 @@ function StartBanner({ g, onEnter, onLater }) {
   )
 }
 
-function Menu({ me, games, onMenu, away, setOpen, refreshGames }) {
+// Las tarjetas que piden algo al invitado suben al principio con order: -1 (la grilla .content respeta order)
+const TOP = { order: -1 }
+
+function Menu({ me, partyGames, games, onMenu, away, setOpen, refreshGames }) {
   const { rows, loading } = useLeaderboard()
   const dash = useDashboard()
   const frozen = dash.data?.frozen && dash.data?.mode !== 'final'
   const mine = rows.find((r) => r.player_id === me.player.id)
+  const costumeOn = gameEnabled(partyGames, 'costume')
+  const personaOn = gameEnabled(partyGames, 'persona')
+  // false = se registró cuando el disfraz no estaba activo (undefined en bases sin el script 16)
+  const costumePending = costumeOn && me.player.costume_answered === false
 
   return (
     <main className="content">
-      {away && <AwayBar onChange={refreshGames} />}
+      {away && <AwayBar onChange={refreshGames} style={TOP} />}
+      {costumePending && <CostumeQuestion style={TOP} />}
       <section className="card me-card">
         <div>
           <h2>{me.player.nickname || me.player.name}</h2>
-          <p className="muted">{me.player.has_costume ? me.player.costume : 'Sin disfraz'}</p>
+          {costumeOn && !costumePending && (
+            <p className="muted">{me.player.has_costume ? me.player.costume : 'Sin disfraz'}</p>
+          )}
         </div>
         <div className="me-score">
           <div className="big">{mine ? mine.points : 0}</div>
@@ -167,9 +180,52 @@ function Menu({ me, games, onMenu, away, setOpen, refreshGames }) {
         {loading ? <p className="muted">Cargando…</p> : <LeaderboardList rows={rows} highlightId={me.player.id} compact />}
       </section>
 
-      <MyFactCard />
+      {personaOn && <MyFactCard highlight />}
       {!away && <AwayButton onChange={refreshGames} />}
     </main>
+  )
+}
+
+// Se activó "Mejor disfraz" después de que el invitado se registró: preguntar ahora
+function CostumeQuestion({ style }) {
+  const { data } = useCostume()
+  const [hasCostume, setHasCostume] = useState(true)
+  const [costume, setCostume] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+
+  // Si la votación ya cerró, ya no se puede competir
+  if (data?.status === 'closed') return null
+
+  async function save(e) {
+    e.preventDefault()
+    setBusy(true)
+    setErr(null)
+    const { error } = await supabase.rpc('set_my_costume', { p_has_costume: hasCostume, p_costume: hasCostume ? costume : '' })
+    setBusy(false)
+    if (error) setErr(errorMessage(error))
+    else refreshMe()
+  }
+
+  return (
+    <form className="card form" style={style} onSubmit={save}>
+      <h3><Icon name="IconMasksTheater" />¡Se activó Mejor disfraz!</h3>
+      <div className="toggle-row">
+        <span>¿Vienes disfrazado?</span>
+        <div className="seg">
+          <button type="button" className={hasCostume ? 'active' : ''} onClick={() => setHasCostume(true)}>Sí</button>
+          <button type="button" className={!hasCostume ? 'active' : ''} onClick={() => setHasCostume(false)}>No</button>
+        </div>
+      </div>
+      {hasCostume && (
+        <label>¿De qué vienes disfrazado? *
+          <input value={costume} onChange={(e) => setCostume(e.target.value)} maxLength={80} required placeholder="Ej. Momia egipcia" />
+        </label>
+      )}
+      {!hasCostume && <p className="hint">Sin disfraz no compites por el mejor disfraz, pero juegas todo lo demás.</p>}
+      {err && <div className="error">{err}</div>}
+      <button className="btn primary" disabled={busy || (hasCostume && !costume.trim())}>{busy ? 'Guardando…' : 'Guardar'}</button>
+    </form>
   )
 }
 
@@ -192,10 +248,10 @@ function AwayButton({ onChange }) {
   )
 }
 
-function AwayBar({ onChange }) {
+function AwayBar({ onChange, style }) {
   const [busy, setBusy] = useState(false)
   return (
-    <div className="away-bar">
+    <div className="away-bar" style={style}>
       <span className="row"><Icon name="IconPlayerPause" /><b>Estás en pausa</b></span>
       <button className="btn small primary" disabled={busy} onClick={async () => { setBusy(true); await setAway(false, onChange); setBusy(false) }}><Icon name="IconPlayerPlay" size={18} />Ya volví</button>
     </div>

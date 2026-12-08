@@ -3,13 +3,15 @@ import { Icon } from './Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import { useLiveRpc } from '../hooks/useLiveRpc'
 import { useCountdown } from '../hooks/usePersona'
+import { cleanUseText } from '../lib/gift'
 
 const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
 /**
  * El Regalo (vista del invitado). Aparece solo cuando hay una ronda.
  * Escritura: 3 partes a ciegas (objeto para alguien, un uso, una reacción).
- * Votación: hasta 3 frases favoritas (también las propias).
+ * Votación: 1 voto por persona por defecto (el anfitrión puede subirlo a 2 o 3); el servidor
+ * manda el límite real en max_votes. No se votan las frases propias (con 4 jugadores, solo la que empezaste).
  */
 export default function GiftGame() {
   const { data, refresh } = useLiveRpc('get_gift_status', ['gift_game'])
@@ -21,7 +23,7 @@ export default function GiftGame() {
       {data.status === 'writing' && (data.tasks?.length
         ? <Writing data={data} onSaved={refresh} />
         : <><GiftTimer data={data} onExpire={refresh} /><p className="hint">{data.participant ? '¡Listo! Espera a los demás.' : 'Esta ronda no juegas. ¡Mira la pantalla!'}</p></>)}
-      {data.status === 'reading' && <p className="hint">¡Mira la pantalla! Luego votas tus 3 favoritos.</p>}
+      {data.status === 'reading' && <p className="hint">¡Mira la pantalla! Luego votas {voteLabel(data.max_votes, 'tu', 'tus')}.</p>}
       {data.status === 'voting' && <Voting data={data} onVoted={refresh} />}
       {data.status === 'results' && (
         data.podium?.length
@@ -31,6 +33,9 @@ export default function GiftGame() {
     </section>
   )
 }
+
+// "tu favorita" / "tus 2 favoritas"
+const voteLabel = (max, one, many) => ((max ?? 1) <= 1 ? `${one} favorita` : `${many} ${max} favoritas`)
 
 const PART_INFO = {
   object: { emoji: '🎁', placeholder: 'ej. un pato de hule gigante' },
@@ -84,7 +89,12 @@ function GiftStep({ task, n, total, deadline, now, onDone }) {
     if (doneRef.current) return
     doneRef.current = true
     setBusy(true)
-    const t = textRef.current.trim()
+    let t = textRef.current.trim()
+    // "sirve para…": se quita el "para" del inicio (si no queda nada, no se guarda)
+    if (t && task.part === 'use') {
+      t = cleanUseText(t)
+      if (!t && !deadline) { setMsg('Escribe para qué sirve'); setBusy(false); doneRef.current = false; return }
+    }
     if (t) {
       const { data, error } = await supabase.rpc('save_gift_text', { p_chain: task.chain, p_part: task.part, p_text: t })
       if ((error || !data?.ok) && !deadline) {
@@ -100,7 +110,7 @@ function GiftStep({ task, n, total, deadline, now, onDone }) {
   const question = task.part === 'object'
     ? <>¿Qué le vas a regalar a <b>{task.recipient}</b>?</>
     : task.part === 'use'
-      ? <>Un regalo misterioso… <b>¿para qué sirve?</b></>
+      ? <>Un regalo misterioso… <b>sirve para…</b></>
       : <>Alguien recibe un regalo… <b>¿qué exclama?</b></>
 
   return (
@@ -144,27 +154,32 @@ export function GiftTimer({ data, onExpire, big = false, hidden = false }) {
 function Voting({ data, onVoted }) {
   const [sel, setSel] = useState(() => new Set(data.my_votes || []))
   const [state, setState] = useState(null)
+  const max = data.max_votes ?? 3 // sin el SQL nuevo, el servidor viejo permite 3
 
   async function toggle(id) {
-    const next = new Set(sel)
+    let next = new Set(sel)
     if (next.has(id)) next.delete(id)
-    else if (next.size >= 3) { setState('Máximo 3: quita una para elegir otra'); return }
+    else if (max === 1) next = new Set([id]) // con 1 voto, tocar otra frase cambia el voto
+    else if (next.size >= max) { setState(`Máximo ${max}: quita una para elegir otra`); return }
     else next.add(id)
     setSel(next)
     setState('Guardando…')
     const { data: res, error } = await supabase.rpc('vote_gift', { p_chains: [...next] })
-    setState(error || !res.ok ? (error ? errorMessage(error) : res.error) : `Guardado ✓ (${next.size}/3)`)
+    if (error || !res.ok) {
+      setState(error ? errorMessage(error) : res.error)
+      setSel(sel) // el servidor no lo aceptó: se vuelve a la selección anterior
+    } else setState(max === 1 ? (next.size ? 'Guardado ✓' : 'Voto quitado') : `Guardado ✓ (${next.size}/${max})`)
     onVoted()
   }
 
   return (
     <>
-      <p className="hint">Elige tus <b>3 favoritos</b>.</p>
+      <p className="hint">Elige {voteLabel(max, 'tu', 'tus')}.</p>
       {state && <p className="small muted">{state}</p>}
       <ul className="gift-vote">
         {data.phrases.map((p) => (
           <li key={p.id}>
-            <button type="button" className={`gift-opt ${sel.has(p.id) ? 'active' : ''}`} onClick={() => toggle(p.id)}>
+            <button type="button" disabled={p.mine} className={`gift-opt ${sel.has(p.id) ? 'active' : ''}`} onClick={() => toggle(p.id)}>
               <span className="gift-n">{p.n}</span>
               <span className="grow">{p.phrase}{p.mine && <span className="tag used"> participaste</span>}</span>
               <span className="gift-check">{sel.has(p.id) ? '★' : '☆'}</span>

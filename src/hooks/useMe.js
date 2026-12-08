@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+// Para que otra pantalla (ej. el menú tras guardar el disfraz) pida volver a leer my_status()
+const listeners = new Set()
+export function refreshMe() {
+  listeners.forEach((fn) => fn())
+}
+
 /**
  * Sesión del invitado en este celular.
  * - Crea una sesión anónima la primera vez (queda guardada en el navegador).
@@ -49,6 +55,11 @@ export function useMe() {
       if (!cancelled) refresh()
     })()
     return () => { cancelled = true }
+  }, [refresh])
+
+  useEffect(() => {
+    listeners.add(refresh)
+    return () => { listeners.delete(refresh) }
   }, [refresh])
 
   // Polling solo mientras espera aprobación

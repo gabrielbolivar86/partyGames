@@ -106,7 +106,7 @@
 .card, .btn, input, textarea, select, .pick, .chip, .seg, .tabs button, .admin-tabs button, .game-tab,
 .question-card, .pill, .answer, .vote-btn, .gift-opt, .game-btn, .game-option, .start-card, .theme-option,
 .dash-list li, .podium-card, .reveal-card, .hunt-tile, .hunt-feed li, .imp-order li, .final-pod, .final-list li,
-.gift-all li, .gift-win, .wolf-banner, .wolf-seat, .deck-progress, .wolf-explain, .qr-box, .print-page,
+.gift-all li, .gift-win, .wolf-banner, .wolf-seat, .deck-progress, .wolf-explain, .qr-box, .join-qr, .print-page,
 .away-bar, .frozen-banner, .final-costume, .caught-banner, .imp-result, .imp-final, .hunt-result, .gift-timer,
 .persona-clock, .board li, .stats div, .error, .success, .alert, .status, .save-badge, .kind-badge, .balance {
   --fg: var(--ink);
@@ -616,6 +616,25 @@ select { width: 100%; min-height: 48px; font: inherit; font-weight: 600; backgro
 .wifi-box p { color: var(--fg-muted); font-size: clamp(18px, 1.1vw, 1.3rem); margin: 0; }
 .dash-qr .qr-box svg { width: min(15vw, 230px); }
 
+/* QR de registro en la esquina de los tableros de juego (JoinQrCorner).
+   Se reserva una columna a la derecha del tablero para que el recuadro fijo no tape nada. */
+.dash.with-qr-corner { --qr-w: clamp(118px, 10vw, 160px); --qr-gap: 1.5vw; padding-right: calc(var(--qr-w) + 32px + 2 * var(--qr-gap)); }
+.dash.with-qr-corner.qr-small { --qr-w: clamp(96px, 7.5vw, 130px); }
+.join-qr {
+  position: fixed; right: var(--qr-gap); bottom: 2vh; z-index: 20; width: calc(var(--qr-w) + 26px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px;
+  background: var(--surface); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 6px 6px 0 var(--ink);
+  text-align: center; font-weight: 800; line-height: 1.15; font-size: clamp(14px, 1.05vw, 20px);
+}
+.join-qr svg { width: var(--qr-w); height: auto; display: block; }
+.join-qr.small { font-size: clamp(13px, .9vw, 17px); }
+/* Los tableros que miden en vw no deben pasar bajo la columna del QR */
+.with-qr-corner :is(.reveal-podium, .final-podium, .final-list, .gift-winners, .persona-bars) { max-width: 100%; }
+@media (max-width: 800px) {
+  .dash.with-qr-corner { padding-right: 3vw; }
+  .join-qr { position: static; align-self: center; }
+}
+
 .live-gift { background: var(--tint-ok); }
 .gift-progress, .gift-bar { height: 14px; border-radius: 999px; background: var(--surface); border: var(--border); overflow: hidden; margin: 6px 0; }
 .gift-progress span, .gift-bar span { display: block; height: 100%; background: var(--ok); transition: width .4s; }
@@ -660,6 +679,41 @@ select { width: 100%; min-height: 48px; font: inherit; font-weight: 600; backgro
 .wolf-action { display: grid; gap: 10px; margin-top: 8px; }
 .wolf-q { font-weight: 800; }
 .wolf-votes { margin-top: 6px; font-size: .92em; color: var(--fg-muted); display: grid; gap: 2px; }
+/* Oleada 1 · Lobo: "No linchar", cartel de la manada, Bruja / Yatiri y deberes.
+   Texto siempre en tinta; el color va en el fondo suave y en una franja lateral sólida
+   (así se distingue también en TVs sin color-mix, donde los tintes caen a --surface). */
+.skip-btn, .pack-banner, .witch-rule, .witch-block, .witch-line, .witch-tag { --fg: var(--ink); --fg-muted: var(--muted-surface); color: var(--fg); }
+.skip-btn { width: 100%; background: var(--surface-2); border-style: dashed; }
+.skip-btn.active { background: var(--ink); color: var(--surface); border-style: solid; }
+.pack-banner { padding: 10px 12px; border-radius: 12px; border: var(--border); border-left-width: 10px; font-weight: 700; font-size: 1.05rem; line-height: 1.35; }
+.pack-banner.agreed { background: var(--tint-ok); border-left-color: var(--ok); }
+.pack-banner.split { background: var(--tint-warn); border-left-color: var(--warn); }
+.pack-banner.tie { background: var(--tint-danger); border-left-color: var(--danger); }
+.pack-banner.waiting { background: var(--surface-2); border-left-color: var(--line); border-style: dashed; }
+.pack-btn { white-space: normal; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; }
+.pack-tag { font-size: .78rem; font-weight: 700; line-height: 1.2; }
+.pack-btn.pack-lead { border-width: 3px; box-shadow: var(--shadow); }
+.pack-btn.pack-lead:not(.active) { background: var(--tint-danger); }
+.witch-rule { padding: 12px 14px; border-radius: 12px; border: var(--border); box-shadow: var(--shadow-sm); background: var(--question); font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
+.witch-rule.one { background: var(--tint-warn); border-left: 10px solid var(--warn); }
+.witch-rule .small { font-weight: 700; margin-top: 2px; }
+.witch-block { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; border: var(--border); border-left-width: 10px; background: var(--surface); }
+.witch-block.heal { border-left-color: var(--ok); }
+.witch-block.poison { border-left-color: var(--danger); }
+.witch-block.heal.on { background: var(--tint-ok); box-shadow: var(--shadow-sm); }
+.witch-block.poison.on { background: var(--tint-danger); box-shadow: var(--shadow-sm); }
+.witch-block.off { border-style: dashed; background: var(--surface-2); }
+.witch-block-title { font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; }
+.witch-summary { display: grid; gap: 6px; }
+.witch-line { padding: 10px 12px; border-radius: 12px; border: var(--border); border-left-width: 10px; font-size: 1.15rem; font-weight: 700; }
+.witch-line.heal { background: var(--tint-ok); border-left-color: var(--ok); }
+.witch-line.poison { background: var(--tint-danger); border-left-color: var(--danger); }
+.witch-line.none { background: var(--surface-2); border-left-color: var(--line); border-style: dashed; }
+.witch-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.witch-tag { padding: 2px 10px; border-radius: 999px; border: 2px solid var(--ink); font-weight: 800; }
+.witch-tag.heal { background: var(--ok); }
+.witch-tag.poison { background: var(--danger); }
+.duty-list { margin: 4px 0; padding-left: 18px; }
 .wolf-reasons { background: var(--tint-secondary); border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
 .wolf-reasons ul { margin: 6px 0 0; padding-left: 18px; }
 .deck-editor { display: grid; gap: 8px; margin: 10px 0; }

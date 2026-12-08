@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import { useLiveRpc } from '../hooks/useLiveRpc'
 import { useCountdown } from '../hooks/usePersona'
-import { ROLES, roleOf, PHASES } from '../lib/wolfRoles'
+import { ROLES, roleOf, phaseOf } from '../lib/wolfRoles'
 import WolfNarrator from './WolfNarrator'
 
 /**
@@ -33,7 +33,7 @@ export default function WolfPlay() {
 function PhasePill({ v }) {
   const offset = useMemo(() => (v.now ? new Date(v.now).getTime() - Date.now() : 0), [v.now])
   const left = useCountdown(v.ends_at, offset)
-  const p = PHASES[v.phase] || {}
+  const p = phaseOf(v.phase, { witchName: v.witch_name })
   return <span className="timer-pill wolf-pill">{p.emoji} {v.phase === 'night' || v.phase === 'night_witch' ? `Noche ${v.night_no}` : v.phase === 'finished' ? 'Fin' : `Día ${v.day_no || 1}`}{v.ends_at && left > 0 ? ` · ${fmt(left)}` : ''}</span>
 }
 
@@ -56,8 +56,8 @@ function NotSeated({ v }) {
 }
 
 function Playing({ v, onDone }) {
-  const role = roleOf(v.role)
-  const p = PHASES[v.phase] || {}
+  const role = roleOf(v.role, { witchName: v.witch_name })
+  const p = phaseOf(v.phase, { witchName: v.witch_name })
 
   if (v.status === 'finished' || v.phase === 'finished') {
     const won = (v.winner === 'wolves') === (role.team === 'wolves')
@@ -74,7 +74,7 @@ function Playing({ v, onDone }) {
     return (
       <>
         <div className="wolf-dead">💀 <b>Estás muerto</b> · Eras {role.emoji} <b>{role.name}</b><div className="small muted">{v.death_text}</div></div>
-        {(v.action === 'shoot' || v.action === 'successor') && <ActionBox v={v} onDone={onDone} />}
+        {v.duties?.length > 0 && <ActionBox v={v} onDone={onDone} />}
         {!v.action && <p className="hint">Ya no hablas ni votas 🤐</p>}
       </>
     )
@@ -95,7 +95,8 @@ function Playing({ v, onDone }) {
 // Carta: mantener presionado para verla
 function WolfCard({ v }) {
   const [show, setShow] = useState(false)
-  const role = roleOf(v.role)
+  const role = roleOf(v.role, { witchName: v.witch_name })
+  const cyc = v.extra?.cycle
   const on = () => { setShow(true); if (!v.card_seen) supabase.rpc('wolf_mark_seen') }
   const off = () => setShow(false)
   return (
@@ -108,7 +109,9 @@ function WolfCard({ v }) {
           <div className="small">{role.does}</div>
           <div className="small muted">{role.wins}</div>
           {v.extra?.pack?.length > 0 && <div className="small">🐺 Tu manada: <b>{v.extra.pack.map((x) => x.name + (x.alive ? '' : ' 💀')).join(', ')}</b></div>}
-          {v.extra?.potions && <div className="small">🧪 Pociones: salvar {v.extra.potions.heal ? '✅' : '❌'} · veneno {v.extra.potions.kill ? '✅' : '❌'}</div>}
+          {cyc && (
+            <div className="small">{role.emoji} Noche {cyc.night}: {cyc.both_allowed ? 'puedes salvar y envenenar' : `solo una (salvar o envenenar) · las dos otra vez en la noche ${cyc.next_both_night}`}</div>
+          )}
         </>
       ) : (
         <>
@@ -133,8 +136,10 @@ function ActionBox({ v, onDone }) {
     setMsg(null)
     const { data, error } = await supabase.rpc('wolf_act', { p_kind: kind, p_target: target })
     setBusy(false)
-    if (error || !data.ok) setMsg(error ? errorMessage(error) : data.error)
-    else if (data.seen_role) setMsg(`🔮 Viste su carta: es ${data.seen_role}`)
+    if (error || !data.ok) setMsg({ type: 'error', text: error ? errorMessage(error) : data.error })
+    else if (data.seen_role) setMsg({ type: 'success', text: `🔮 Viste su carta: es ${data.seen_role}` })
+    else if (data.switched) setMsg({ type: 'alert', text: `Solo puedes una esta noche: cambiaste a ${data.switched === 'heal' ? 'SALVAR' : 'ENVENENAR'}` })
+    else if (data.successor_cleared) setMsg({ type: 'alert', text: 'Le disparas a quien habías elegido como sucesor: elige otro sucesor.' })
     onDone()
   }
 
@@ -152,20 +157,10 @@ function ActionBox({ v, onDone }) {
     </>
   )
 
-  const packNames = new Set((v.extra?.pack || []).map((x) => x.name))
-
   let body = null
   switch (v.action) {
     case 'wolf':
-      body = (
-        <>
-          <Picker kind="wolf" title="🐺 ¿A quién atacan esta noche?" options={others.filter((p) => !packNames.has(p.name))} />
-          {v.extra?.pack?.length > 0 && (
-            <div className="small muted">Tu manada eligió: {v.extra.pack.filter((x) => x.alive).map((x) => `${x.name} → ${x.choice || '…'}`).join(' · ')}</div>
-          )}
-          <p className="hint">Gana la mayoría de la manada. Pónganse de acuerdo con la mirada 👀</p>
-        </>
-      )
+      body = <PackVote v={v} options={others} choice={choice} busy={busy} act={act} />
       break
     case 'seer': {
       const seen = choice.seer
@@ -177,41 +172,157 @@ function ActionBox({ v, onDone }) {
     case 'suspect':
       body = <Picker kind="suspect" title="🤔 ¿De quién sospechas? (todos responden para que nadie se delate)" options={others} />
       break
-    case 'witch': {
-      const w = v.extra?.witch || {}
-      body = (
-        <>
-          <div className="wolf-q">🧪 Esta noche los lobos atacaron a: <b>{w.victim || 'nadie'}</b></div>
-          {w.heal_left && w.victim_id && (
-            <button className={`btn ${choice.heal ? 'ok' : ''}`} disabled={busy} onClick={() => act('heal', choice.heal ? null : w.victim_id)}>
-              {choice.heal ? '✅ Lo salvarás (tocar para deshacer)' : `💚 Usar poción de vida en ${w.victim}`}
-            </button>
-          )}
-          {!w.heal_left && <p className="small muted">Ya usaste la poción de vida.</p>}
-          {w.kill_left
-            ? <Picker kind="poison" title="☠️ ¿Envenenar a alguien? (opcional)" options={others} />
-            : <p className="small muted">Ya usaste el veneno.</p>}
-          <p className="hint">Si no haces nada, no gastas pociones.</p>
-        </>
-      )
+    case 'witch':
+      body = <WitchBox v={v} options={others} busy={busy} act={act} />
       break
-    }
     case 'mayor':
       body = <Picker kind="mayor" title="🎖️ ¿Quién debe ser alcalde?" options={alive} />
       break
     case 'vote':
-      body = <Picker kind="vote" title={`🗳 ¿A quién linchar?${v.is_mayor ? ' (tu voto vale doble)' : ''}`} options={others} />
+      body = (
+        <>
+          <Picker kind="vote" title={`🗳 ¿A quién linchar?${v.is_mayor ? ' (tu voto vale doble)' : ''}`} options={others} />
+          <button type="button" disabled={busy} className={`vote-btn skip-btn ${choice.vote === 'skip' ? 'active' : ''}`}
+            onClick={() => act(choice.vote === 'skip' ? 'vote' : 'vote_skip', null)}>
+            🙅 No linchar a nadie{choice.vote === 'skip' ? ' ✓' : ''}
+          </button>
+          <p className="small muted">Si "No linchar" tiene tantos votos como el más votado (o más), nadie muere hoy.</p>
+        </>
+      )
       break
     case 'shoot':
-      body = <Picker kind="shoot" title="🏹 Eres el cazador: ¿a quién disparas antes de morir?" options={others} />
+    case 'successor': {
+      // Cazador y alcalde a la vez: los dos pickers (primero el disparo, luego el sucesor)
+      const duties = v.duties?.length ? v.duties : [v.action]
+      const shot = choice.shoot
+      body = (
+        <>
+          {duties.includes('shoot') && <Picker kind="shoot" title="🏹 Eres el cazador: ¿a quién disparas antes de morir?" options={others} />}
+          {duties.includes('successor') && (
+            <Picker kind="successor" title="🎖️ Eras alcalde: ¿quién te sucede?"
+              options={others.filter((p) => p.id !== shot)} />
+          )}
+          {duties.length > 1 && <p className="small muted">Tienes que hacer las dos cosas antes de que el narrador avance.</p>}
+        </>
+      )
       break
-    case 'successor':
-      body = <Picker kind="successor" title="🎖️ Eras alcalde: ¿quién te sucede?" options={others} />
-      break
+    }
     default:
       body = null
   }
-  return <div className="wolf-action">{body}{msg && <div className={msg.startsWith('🔮') ? 'success' : 'error'}>{msg}</div>}</div>
+  return <div className="wolf-action">{body}{msg && <div className={msg.type}>{msg.text}</div>}</div>
+}
+
+// 🐺 Votación de la manada: quién eligió a quién y quién moriría ahora mismo
+function PackVote({ v, options, choice, busy, act }) {
+  const ex = v.extra || {}
+  const packNames = new Set((ex.pack || []).map((x) => x.name))
+  const tally = Object.fromEntries((ex.pack_tally || []).map((t) => [t.id, t]))
+  const leader = ex.pack_leader
+  const size = ex.pack_size || 1
+  const status = ex.pack_status
+
+  let banner = null
+  if (status === 'agreed' && leader) {
+    banner = <div className="pack-banner agreed">✅ {size > 1 ? <>Todos de acuerdo: atacan a <b>{leader.name}</b></> : <>Atacarás a <b>{leader.name}</b></>}</div>
+  } else if (status === 'split' && leader) {
+    banner = <div className="pack-banner split">🟡 Ahora mismo moriría <b>{leader.name}</b> ({ex.pack_leader_votes} de {size} votos). Pónganse de acuerdo</div>
+  } else if (status === 'tie') {
+    banner = <div className="pack-banner tie">⚠️ Empate entre <b>{(ex.pack_tied || []).join(' y ')}</b>: si no se ponen de acuerdo, la app elige a uno</div>
+  } else if (status === 'waiting') {
+    banner = (
+      <div className="pack-banner waiting">⏳ Esperando a: <b>{(ex.pack_waiting || []).join(', ') || '…'}</b>
+        {leader && <div className="small">Por ahora moriría <b>{leader.name}</b></div>}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {banner}
+      <div className="wolf-q">🐺 ¿A quién atacan esta noche?</div>
+      <div className="vote-grid">
+        {options.filter((p) => !packNames.has(p.name)).map((p) => {
+          const t = tally[p.id]
+          const mine = choice.wolf === p.id
+          return (
+            <button key={p.id} type="button" disabled={busy}
+              className={`vote-btn pack-btn ${mine ? 'active' : ''} ${leader?.id === p.id ? 'pack-lead' : ''}`}
+              onClick={() => act('wolf', mine ? null : p.id)}>
+              <span>{p.name}{p.mayor ? ' 🎖️' : ''}</span>
+              {t && <span className="pack-tag">🐺 {t.wolves.join(', ')} · {t.votes} {t.votes === 1 ? 'voto' : 'votos'}</span>}
+            </button>
+          )
+        })}
+      </div>
+      <p className="hint"><b>Muere quien tenga más votos de la manada. Voten juntos.</b></p>
+    </>
+  )
+}
+
+// 🧪 Bruja / Yatiri: regla de esta noche, salvar (verde), envenenar (rojo) y resumen
+function WitchBox({ v, options, busy, act }) {
+  const w = v.extra?.witch || {}
+  const c = w.choice || {}
+  const role = roleOf('bruja', { witchName: v.witch_name })
+  const [openList, setOpenList] = useState(false)
+  const both = !!w.both_allowed
+  const healOn = !!c.heal
+  const poisonOn = !!c.poison
+
+  return (
+    <>
+      <div className={`witch-rule ${both ? 'both' : 'one'}`}>
+        {both
+          ? <>🌕 Esta noche puedes <b>salvar y envenenar</b></>
+          : <>🌗 Esta noche solo puedes hacer <b>una</b>: salvar <b>o</b> envenenar</>}
+        <div className="small">{both ? 'Las dos noches siguientes, solo una.' : `Próxima noche con las dos: noche ${w.next_both_night}`}</div>
+      </div>
+
+      <div className="wolf-q">{role.emoji} Esta noche los lobos atacaron a: <b>{w.victim || 'nadie'}</b></div>
+
+      <div className={`witch-block heal ${healOn ? 'on' : ''} ${!both && poisonOn ? 'off' : ''}`}>
+        <div className="witch-block-title">💚 Salvar</div>
+        {w.victim_id ? (
+          <button type="button" className={`btn ${healOn ? 'ok' : ''}`} disabled={busy}
+            onClick={() => act('heal', healOn ? null : w.victim_id)}>
+            {healOn ? `✅ Salvarás a ${w.victim} (tocar para deshacer)` : `💚 Salvar a ${w.victim}`}
+          </button>
+        ) : <p className="small">Los lobos no atacaron a nadie: no hay a quién salvar.</p>}
+        {!both && poisonOn && w.victim_id && <p className="small">Si eliges salvar, se quita el veneno.</p>}
+      </div>
+
+      <div className={`witch-block poison ${poisonOn ? 'on' : ''} ${!both && healOn ? 'off' : ''}`}>
+        <div className="witch-block-title">☠️ Envenenar</div>
+        {poisonOn ? (
+          <button type="button" className="btn danger" disabled={busy} onClick={() => act('poison', null)}>
+            ☠️ Envenenarás a {c.poison_name} (tocar para deshacer)
+          </button>
+        ) : (
+          <button type="button" className="btn" disabled={busy} onClick={() => setOpenList((x) => !x)}>
+            {openList ? 'Cerrar lista' : '☠️ Envenenar a…'}
+          </button>
+        )}
+        {(openList || poisonOn) && (
+          <div className="vote-grid">
+            {options.map((p) => (
+              <button key={p.id} type="button" disabled={busy} className={`vote-btn ${c.poison === p.id ? 'active' : ''}`}
+                onClick={() => { act('poison', c.poison === p.id ? null : p.id); setOpenList(false) }}>
+                {p.name}{p.mayor ? ' 🎖️' : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        {!both && healOn && <p className="small">Si eliges envenenar, se quita la salvación.</p>}
+      </div>
+
+      <div className="witch-summary">
+        {healOn && <div className="witch-line heal">Vas a <b>SALVAR</b> a {c.heal_name}</div>}
+        {poisonOn && <div className="witch-line poison">Vas a <b>ENVENENAR</b> a {c.poison_name}</div>}
+        {!healOn && !poisonOn && <div className="witch-line none">No harás nada esta noche</div>}
+      </div>
+    </>
+  )
 }
 
 export function WolfResult({ r, big = false }) {
@@ -220,16 +331,23 @@ export function WolfResult({ r, big = false }) {
   if (r.type === 'left') {
     content = r.deaths.map((d) => <div key={d.name}>🚪 <b>{d.name}</b> se retiró de la partida. Era <b>{d.role}</b>.</div>)
   } else if (r.type === 'night' || r.type === 'shot') {
-    content = r.deaths?.length
-      ? r.deaths.map((d) => <div key={d.name}>☠️ <b>{d.name}</b> murió. Era <b>{d.role}</b>.</div>)
-      : <div>🌅 La aldea despierta sin bajas.</div>
+    content = (
+      <>
+        {r.deaths?.length
+          ? r.deaths.map((d) => <div key={d.name}>☠️ <b>{d.name}</b> murió. Era <b>{d.role}</b>.</div>)
+          : r.type === 'night' && <div>🌅 La aldea despierta sin bajas.</div>}
+        {r.successor && <div>🎖️ <b>{r.successor}</b> es el nuevo alcalde.</div>}
+        {r.mayor_lost && <div>🎖️ El pueblo se quedó sin alcalde{r.successor_died ? ` (${r.successor_died} murió por el disparo)` : ''}.</div>}
+      </>
+    )
   } else if (r.type === 'mayor') {
     content = r.name ? <div>🎖️ <b>{r.name}</b> es el alcalde.</div> : <div>Nadie fue elegido alcalde.</div>
   } else if (r.type === 'vote') {
     content = (
       <>
         {r.lynched ? <div>⚖️ La aldea linchó a <b>{r.lynched.name}</b>. Era <b>{r.lynched.role}</b>.</div>
-          : <div>⚖️ {r.tie ? 'Empate:' : 'Sin votos:'} nadie fue linchado.</div>}
+          : r.skipped ? <div>🙅 La aldea decidió no linchar a nadie.</div>
+            : <div>⚖️ {r.tie ? 'Empate:' : 'Sin votos:'} nadie fue linchado.</div>}
         {r.votes?.length > 0 && (
           <div className="wolf-votes">
             {r.votes.map((x) => <div key={x.target}><b>{x.target}</b> ({x.votes}) ← {x.voters.join(', ')}</div>)}

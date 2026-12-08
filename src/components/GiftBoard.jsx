@@ -38,7 +38,7 @@ export default function GiftBoard() {
     return (
       <div className="gift-screen">
         <header className="dash-head">
-          <h1 className="spooky">🎁 ¡Voten sus 3 favoritos!</h1>
+          <h1 className="spooky">🎁 {(data.max_votes ?? 1) <= 1 ? '¡Voten su favorita!' : `¡Voten sus ${data.max_votes} favoritas!`}</h1>
           <div className="dash-meta">{data.voters_done} ya votaron · en su celular</div>
         </header>
         <ol className="gift-all">
