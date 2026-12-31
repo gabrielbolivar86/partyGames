@@ -11,6 +11,7 @@ import PersonaAdmin from './admin/Persona'
 import ImpostorAdmin from './admin/Impostor'
 import GiftAdmin from './admin/Gift'
 import WolfAdmin from './admin/Wolf'
+import PicturesAdmin from './admin/Pictures'
 import Screen from './admin/Screen'
 import Settings from './admin/Settings'
 import PartyAdmin from './admin/Party'
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'impostor', icon: 'IconSpy', label: 'Impostor' },
   { id: 'gift', icon: 'IconGift', label: 'Regalo' },
   { id: 'wolf', icon: 'IconMoon', label: 'Lobo' },
+  { id: 'pictures', icon: 'IconPhoto', label: 'Código Secreto' },
   { id: 'screen', icon: 'IconDeviceTv', label: 'Pantalla' },
   { id: 'settings', icon: 'IconSettings', label: 'Ajustes' },
 ]
@@ -70,6 +72,7 @@ export default function AdminPanel({ me }) {
       {current === 'impostor' && <ImpostorAdmin players={board.rows} dashboardMode={dashboardMode} />}
       {current === 'gift' && <GiftAdmin players={board.rows} dashboardMode={dashboardMode} />}
       {current === 'wolf' && <WolfAdmin players={board.rows} dashboardMode={dashboardMode} />}
+      {current === 'pictures' && <PicturesAdmin players={board.rows} dashboardMode={dashboardMode} />}
       {current === 'screen' && <Screen dashboardMode={dashboardMode} frozen={dashboard.data?.frozen} games={games} />}
       {current === 'settings' && <Settings />}
     </main>

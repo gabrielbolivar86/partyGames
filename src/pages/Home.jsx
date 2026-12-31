@@ -11,6 +11,7 @@ import PersonaGame, { MyFactCard } from '../components/PersonaGame'
 import ImpostorGame from '../components/ImpostorGame'
 import GiftGame from '../components/GiftGame'
 import WolfPlay from '../components/WolfPlay'
+import PictureGame from '../components/PictureGame'
 import { gameEnabled } from '../lib/games'
 import { refreshMe } from '../hooks/useMe'
 import { useCostume } from '../hooks/useCostume'
@@ -18,6 +19,7 @@ import { SIM, storeKey } from '../lib/device'
 
 // Juegos que pueden aparecer como pestaña
 const GAMES = {
+  pictures: { icon: 'IconPhoto', name: 'Código Secreto', short: 'Código' },
   wolf: { icon: 'IconMoon', name: 'Hombre Lobo', short: 'Lobo' },
   gift: { icon: 'IconGift', name: 'El Regalo', short: 'Regalo' },
   impostor: { icon: 'IconSpy', name: 'El Impostor', short: 'Impostor' },
@@ -89,6 +91,7 @@ export default function Home({ me }) {
 function GameView({ id, me }) {
   switch (id) {
     case 'wolf': return <WolfPlay />
+    case 'pictures': return <PictureGame />
     case 'gift': return <GiftGame />
     case 'impostor': return <ImpostorGame myId={me.player.id} />
     case 'persona': return <PersonaGame />

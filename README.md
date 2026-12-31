@@ -511,6 +511,8 @@ supabase/
   15_oleada1_impostor.sql         El Impostor: orden de turnos aleatorio
   16_oleada1_registro.sql         registro según juegos activos (set_my_costume)
   17_oleada1_lobo.sql             No linchar, manada, Bruja/Yatiri, cazador-alcalde
+  18_lobo_asientos.sql            Hombre Lobo: cómo se sientan
+  19_codigo_secreto.sql           Código Secreto con imágenes
 src/
   lib/supabase.js         cliente de Supabase
   lib/urls.js             URLs de registro y dashboard

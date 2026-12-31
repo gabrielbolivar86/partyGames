@@ -32,6 +32,22 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-31] Juego nuevo: Código Secreto con imágenes
+**Autor:** Gabriel (con ayuda de Claude)
+
+### Agregado
+- Dos equipos y 20 imágenes en la TV (8 del equipo que empieza, 7 del otro, 4 neutrales y 1 asesino). Solo los jefes ven los colores: dan una palabra y un número.
+- El equipo elige y vota en una sola pantalla: cada persona agranda imágenes en su celular, las agrega a una selección de hasta 3 (también sale en la TV) y vota. Hasta 4 que votan, todos de acuerdo; desde 5, mayoría.
+- Un solo reloj para todo el turno (30 s, 1 min, 2 min o sin límite), con tiempo extra opcional por acierto de la pista del turno.
+- Panel del anfitrión: equipos al azar y parejos, jefes al azar o elegidos, mover gente, sumar a quien llega tarde y cambiar de jefe a mitad de partida.
+- Cada partida sortea por separado imágenes, posiciones, colores, equipos, jefes y quién empieza, sin repetir imágenes ni jefes de la partida anterior si alcanza.
+
+**Base de datos:** correr `supabase/19_codigo_secreto.sql` **antes** de publicar la app. Sin él, `pic_state` no existe y los avisos en vivo del menú dejan de llegar.
+**Archivos principales:** `src/components/PictureGame.jsx`, `PictureBoard.jsx`, `PictureBits.jsx`, `src/pages/admin/Pictures.jsx`, `src/lib/pictures.js`, `public/pictures/`.
+**Pendiente / notas:** en una fiesta que ya existe, activar el juego en "Mi fiesta". Falta probarlo en celulares reales.
+
+---
+
 ## [2026-12-31] Modo de pruebas con jugadores simulados
 **Autor:** Gabriel (con ayuda de Claude)
 

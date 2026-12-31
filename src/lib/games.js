@@ -37,6 +37,12 @@ export const GAME_CATALOG = [
     duration: '20–40 min',
     description: 'Roles secretos en el celular: los lobos atacan de noche y el pueblo los busca de día. Uno narra desde su celular.',
   },
+  {
+    id: 'pictures', emoji: '🖼️', name: 'Código Secreto', tab: 'pictures', mode: 'pictures',
+    players: '4 o más (ideal 6 a 12)',
+    duration: '10–20 min',
+    description: 'Dos equipos y 20 imágenes en la TV. El jefe da una palabra y un número, y su equipo vota cuáles son las suyas.',
+  },
 ]
 
 export const ALL_GAME_IDS = GAME_CATALOG.map((g) => g.id)

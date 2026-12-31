@@ -26,7 +26,7 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 | 👑 **Dueño** | `#/owner` | Crea fiestas, les da un enlace y una contraseña de anfitrión. |
 | 🤖 **Pruebas** | `#/owner/pruebas/<fiesta>` | Solo para el dueño: jugadores simulados, la TV y todos los celulares en una página, en una fiesta aparte (`prueba-…`). |
 
-### Juegos incluidos (6)
+### Juegos incluidos (7)
 
 | Juego | Para cuántos | Duración | En una frase |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 | 🃏 El Impostor | 3 a 12 | 5–10 min por ronda | Todos tienen la misma palabra menos el impostor; el orden de turnos es aleatorio y el impostor rara vez abre. |
 | 🎁 El Regalo | 4 o más | 10–15 min | Frases a ciegas escritas por 3 personas; cada uno vota su favorita (1 voto por defecto, 2 o 3 configurable). |
 | 🐺 Hombre Lobo | 4 a 18 + narrador | 20–40 min | Roles secretos en el celular, noche simultánea, narrador con guion; "No expulsar", Bruja o Yatiri con ciclo de 3 noches. |
+| 🖼️ Código Secreto | 4 o más (ideal 6 a 12) | 10–20 min | Dos equipos y 20 imágenes en la TV; el jefe da una palabra y un número, y su equipo vota cuáles destapar. |
 
 Además: puntos manuales (dar, quitar y deshacer), **tabla congelada** y **resultados finales de la noche**, QR del **wifi** opcional, modo **"⏸️ Me ausento un rato"**, y **8 temas visuales** por fiesta (Fiesta, Halloween, Navidad, Baby shower niño/niña, Revelación de género, Neutro verde, Neutro azul).
 
@@ -98,10 +99,11 @@ partyGames/
 | `impostor.js` | Sugerencia de cuántos impostores usar. |
 | `gift.js` | `cleanUseText`: quita el "para" inicial del uso en El Regalo. Probado en `gift.test.js`. |
 | `wolfRoles.js` | Roles del Hombre Lobo (Bruja o Yatiri con `roleOf(k, { witchName })`), ciclo de la bruja (`witchCycle`), baraja sugerida, medidor de balance y guion del narrador. Probado en `wolfRoles.test.js`. |
+| `pictures.js` | Código Secreto: nombres de las 100 imágenes (`public/pictures/`, generadas con `scripts/build-pictures.mjs` desde Fluent Emoji, licencia MIT) y textos de cada jugada. Probado en `pictures.test.js`. |
 
 ### Carpeta `src/hooks/`
 
-`useMe` (sesión anónima y estado del invitado; `refreshMe()` hace que todas las copias vuelvan a leer `my_status`), `useLeaderboard`, `useDashboard` (modo de la TV), `useMyGames` (juegos activos para las pestañas), `useCostume`, `useHunt`, `usePersona`, y dos genéricos: `useRealtimeRefresh` y `useLiveRpc`.
+`useMe` (sesión anónima y estado del invitado; `refreshMe()` hace que todas las copias vuelvan a leer `my_status`), `useLeaderboard`, `useDashboard` (modo de la TV), `useMyGames` (juegos activos para las pestañas), `useCostume`, `useHunt`, `usePersona`, `useWakeLock` (que no se apague la pantalla), y dos genéricos: `useRealtimeRefresh` y `useLiveRpc`.
 
 ### Carpeta `src/components/`
 
@@ -115,12 +117,13 @@ Cada juego tiene una parte para el celular y otra para la TV:
 | Impostor | `ImpostorGame` | `ImpostorBoard` |
 | Regalo | `GiftGame` | `GiftBoard` |
 | Hombre Lobo | `WolfPlay`, `WolfNarrator` | `WolfBoard` (piezas compartidas y animaciones en `WolfBits`) |
+| Código Secreto | `PictureGame` (jefe, equipo, rival y espectador) | `PictureBoard` (piezas compartidas en `PictureBits`) |
 
 Comunes: `LeaderboardList`, `FinalResults`, `JoinQrCorner` (QR pequeño para unirse en los tableros de la TV; `?noqr` lo oculta), `ThemePicker`, `ThemeSync` (aplica `data-theme` a la página), `Icon`, `Spinner`.
 
 ### Panel de admin (`src/pages/admin/`)
 
-`Party` (🏠 Mi fiesta: enlaces, juegos activos, tema, wifi), `Players`, `Requests`, `Points`, `Costume`, `Codes`, `Persona`, `Impostor`, `Gift`, `Wolf`, `Screen` (qué muestra la TV, congelar tabla, resultados finales), `Wifi`, `Settings` (reiniciar o borrar todo).
+`Party` (🏠 Mi fiesta: enlaces, juegos activos, tema, wifi), `Players`, `Requests`, `Points`, `Costume`, `Codes`, `Persona`, `Impostor`, `Gift`, `Wolf`, `Pictures`, `Screen` (qué muestra la TV, congelar tabla, resultados finales), `Wifi`, `Settings` (reiniciar o borrar todo).
 
 ### Base de datos (`supabase/`)
 
@@ -139,6 +142,7 @@ Los scripts se corren **en orden** en el SQL Editor de Supabase:
 | `16_oleada1_registro.sql` | Registro según juegos activos: `players.costume_answered`, `set_my_costume`, `party_game_on`. |
 | `17_oleada1_lobo.sql` | Hombre Lobo: No linchar, vista de la manada, Bruja/Yatiri con ciclo de 3 noches, cazador-alcalde con sucesor. |
 | `18_lobo_asientos.sql` | Hombre Lobo: cómo se sientan (la app los acomoda, el orden real o sin orden). |
+| `19_codigo_secreto.sql` | Código Secreto: tablas `pic_*`, sorteo del tablero, pistas, selección, votos, reloj y puntos. Redefine `get_my_games`, `admin_set_games`, `admin_set_dashboard`, `admin_reset` y `away_changed`: si vuelves a correr un script anterior, corre este otra vez al final. |
 
 Del `03` en adelante los scripts **no borran datos** y se pueden correr varias veces. Si se vuelve a correr el 06, 07 u 08, hay que correr después el 09, porque pisan funciones.
 
