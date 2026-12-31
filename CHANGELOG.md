@@ -32,6 +32,20 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-31] Modo de pruebas con jugadores simulados
+**Autor:** Gabriel (con ayuda de Claude)
+
+### Agregado
+- En `#/owner`, **Modo de pruebas**: crea una fiesta aparte con 3 a 15 jugadores simulados y abre una página con la TV, el anfitrión y el celular de cada uno. En el celular se ve una pantalla a la vez.
+- Los simulados **juegan solos** (al azar, solo con lo que ve su celular) o los maneja uno, todos o de a uno. "Le toca" marca a quién le falta hacer algo.
+- Se puede **invitar a personas reales** con el enlace, agregar o sacar simulados y borrar la fiesta de prueba.
+
+**Base de datos:** sin cambios. Cada simulado es una sesión anónima real, guardada en el navegador y reutilizada en la siguiente prueba.
+**Archivos principales:** `src/pages/Lab.jsx`, `src/lib/bots.js` (qué decide cada simulado), `src/lib/lab.js` (sesiones y bucle), `src/lib/device.js` (memoria separada por marco, `?sim=`).
+**Pendiente / notas:** no usarlo durante una fiesta real (los avisos en vivo llegan a todas las fiestas). En Caza de códigos y al adivinar la palabra en El Impostor, los simulados no actúan solos. Un juego nuevo se suma en `VIEWS` y `DECIDERS` de `bots.js`.
+
+---
+
 ## [2026-12-31] Hombre Lobo: elegir cómo se sientan
 **Autor:** Gabriel (con ayuda de Claude)
 

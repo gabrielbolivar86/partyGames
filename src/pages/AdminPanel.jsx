@@ -15,6 +15,7 @@ import Screen from './admin/Screen'
 import Settings from './admin/Settings'
 import PartyAdmin from './admin/Party'
 import { tabEnabled } from '../lib/games'
+import { storeKey } from '../lib/device'
 
 const TABS = [
   { id: 'party', icon: 'IconHome', label: 'Mi fiesta' },
@@ -29,7 +30,7 @@ const TABS = [
   { id: 'screen', icon: 'IconDeviceTv', label: 'Pantalla' },
   { id: 'settings', icon: 'IconSettings', label: 'Ajustes' },
 ]
-const TAB_KEY = 'pg-admin-tab'
+const TAB_KEY = storeKey('pg-admin-tab')
 
 export default function AdminPanel({ me }) {
   const [tab, setTab] = useState(() => {

@@ -6,8 +6,9 @@ import Waiting from './Waiting'
 import Home from './Home'
 import AdminPanel from './AdminPanel'
 import Spinner from '../components/Spinner'
+import { storeKey } from '../lib/device'
 
-const MODE_KEY = 'pg-admin-mode'
+const MODE_KEY = storeKey('pg-admin-mode')
 
 export default function GuestApp() {
   const { me, setMe, loading, error, notice, clearNotice, refresh } = useMe()

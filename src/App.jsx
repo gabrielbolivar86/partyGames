@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import PrintCodes from './pages/PrintCodes'
 import HostLogin from './pages/HostLogin'
 import Owner from './pages/Owner'
+import Lab from './pages/Lab'
 import ThemeSync from './components/ThemeSync'
 import { applyTheme } from './lib/themes'
 import { useEffect } from 'react'
@@ -29,6 +30,7 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route path="/owner" element={<NoParty><Owner /></NoParty>} />
+        <Route path="/owner/pruebas/:slug" element={<Lab />} />
         <Route path="/p/:slug/*" element={<PartyScope />} />
         {/* Enlaces viejos (antes de la fase 10) → la fiesta original */}
         <Route path="/dashboard" element={<Navigate to={`/p/${DEFAULT_PARTY}/dashboard`} replace />} />

@@ -278,6 +278,34 @@ label.check input { width: 22px; height: 22px; min-height: 0; accent-color: var(
 .delta.pos { background: var(--tint-ok); }
 .delta.neg { background: var(--tint-danger); }
 
+/* ---------- Modo de pruebas (Lab.jsx) ---------- */
+.lab { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.lab .topbar { padding-bottom: 0; }
+.lab-line { display: flex; align-items: center; gap: 10px; }
+.lab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.lab-bar summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; text-decoration: underline; }
+.lab-bar details[open] { flex-basis: 100%; }
+.lab-invite { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.lab-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; }
+.lab-tabs .chip { flex: none; position: relative; }
+.lab-tabs .dot { position: absolute; top: 2px; right: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--danger); border: 2px solid var(--ink); }
+.lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; align-items: start; }
+.lab-cell { min-width: 0; }
+@media (max-width: 899px) { .lab-bar { order: 1; } } /* en el celular, primero las pantallas */
+.lab-grid .lab-cell.tv { grid-column: 1 / -2; }
+.lab-screen { border: var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); overflow: hidden; }
+.lab-screen.turn { outline: 4px solid var(--primary); }
+.lab-screen header, .lab-screen footer { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; min-height: 44px; }
+.lab-screen header b { display: flex; align-items: center; gap: 6px; }
+.lab-turn { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 800; white-space: nowrap; }
+.lab-screen footer .check { flex: 1; }
+.lab-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.lab-view { border-block: var(--border); display: grid; justify-content: center; overflow: hidden; background: var(--page); }
+.lab-view iframe { border: 0; display: block; transform-origin: 0 0; }
+.lab-screen.big { position: fixed; z-index: 60; top: 8px; left: 50%; transform: translateX(-50%); width: min(94vw, 440px); }
+.lab-screen.tv.big { width: 94vw; }
+.lab-shade { position: fixed; inset: 0; z-index: 50; border: 0; background: var(--ink); opacity: .6; }
+
 /* ---------- Dashboard (TV) ---------- */
 .dash { min-height: 100vh; padding: 2.5vh 3vw; display: flex; flex-direction: column; gap: 2.5vh; font-size: clamp(18px, 1.4vw, 28px); }
 .dash-head { display: flex; justify-content: space-between; align-items: center; gap: 2vw; flex-wrap: wrap; }

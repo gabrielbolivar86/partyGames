@@ -24,6 +24,7 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 | 🔑 **Anfitrión (admin)** | Su celular, misma URL con el interruptor **Admin** | Aprueba invitados, da puntos, lanza y controla los juegos, elige qué muestra la TV. |
 | 📺 **Pantalla / TV** | `#/p/<fiesta>/dashboard` | Tabla general, QR de registro, revelaciones y tableros de cada juego (con un QR pequeño para unirse en la esquina). |
 | 👑 **Dueño** | `#/owner` | Crea fiestas, les da un enlace y una contraseña de anfitrión. |
+| 🤖 **Pruebas** | `#/owner/pruebas/<fiesta>` | Solo para el dueño: jugadores simulados, la TV y todos los celulares en una página, en una fiesta aparte (`prueba-…`). |
 
 ### Juegos incluidos (6)
 

@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { supabase, errorMessage, ensureSession, getParty } from '../lib/supabase'
 import Spinner from '../components/Spinner'
 import { Icon } from '../components/Icon'
+import { storeKey } from '../lib/device'
 
-const MODE_KEY = 'pg-admin-mode'
+const MODE_KEY = storeKey('pg-admin-mode')
 
 // Entrada del anfitrión: enlace #/p/<fiesta>/anfitrion + contraseña que le dio el dueño
 export default function HostLogin() {
@@ -31,7 +32,7 @@ export default function HostLogin() {
   const hasProfile = status && status.status !== 'none'
 
   function goToPanel() {
-    try { localStorage.setItem(MODE_KEY, '1'); localStorage.setItem('pg-admin-tab', 'party') } catch { /* sin storage */ }
+    try { localStorage.setItem(MODE_KEY, '1'); localStorage.setItem(storeKey('pg-admin-tab'), 'party') } catch { /* sin storage */ }
     navigate(`/p/${getParty()}/`)
   }
 
