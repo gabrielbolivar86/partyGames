@@ -11,6 +11,7 @@ const MODES = [
   { id: 'impostor', label: 'El Impostor' },
   { id: 'gift', label: 'El Regalo' },
   { id: 'wolf', label: 'Hombre Lobo' },
+  { id: 'pictures', label: 'Código Secreto' },
   { id: 'final', label: 'Resultados de la noche (final)' },
 ]
 

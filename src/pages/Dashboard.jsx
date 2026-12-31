@@ -3,6 +3,7 @@ import { Icon, ThemeIcon } from '../components/Icon'
 import { QRCodeSVG } from 'qrcode.react'
 import { useLeaderboard } from '../hooks/useLeaderboard'
 import { useDashboard } from '../hooks/useDashboard'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { joinUrl } from '../lib/urls'
 import CostumeReveal from '../components/CostumeReveal'
 import HuntBoard from '../components/HuntBoard'
@@ -11,6 +12,7 @@ import ImpostorBoard from '../components/ImpostorBoard'
 import FinalResults from '../components/FinalResults'
 import GiftBoard from '../components/GiftBoard'
 import WolfBoard from '../components/WolfBoard'
+import PictureBoard from '../components/PictureBoard'
 import JoinQrCorner, { showJoinQr } from '../components/JoinQrCorner'
 
 /**
@@ -43,6 +45,7 @@ function gameBoard(data) {
     case 'persona': return <PersonaBoard />
     case 'impostor': return <ImpostorBoard />
     case 'wolf': return <WolfBoard />
+    case 'pictures': return <PictureBoard />
     case 'gift': return <GiftBoard />
     case 'final': return <FinalResults />
     default: return null
@@ -146,21 +149,4 @@ function useDeltas(rows) {
   useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
 
   return deltas
-}
-
-// Evita que la pantalla se apague (en navegadores que lo soportan)
-function useWakeLock() {
-  useEffect(() => {
-    let lock = null
-    const request = async () => {
-      try { lock = await navigator.wakeLock?.request('screen') } catch { /* no soportado */ }
-    }
-    request()
-    const onVisible = () => document.visibilityState === 'visible' && request()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      lock?.release?.()
-    }
-  }, [])
 }
