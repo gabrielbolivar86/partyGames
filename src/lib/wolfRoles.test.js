@@ -54,6 +54,13 @@ describe('guion', () => {
     expect(ROLES.lobo.does).toContain('más votos')
   })
 
+  it('solo manda a cambiarse de asiento si la app los acomoda', () => {
+    const say = (seat_mode) => narratorScript('dealt', { config: { seat_mode } }).say
+    expect(say()).toContain('siéntense')
+    expect(say('real')).not.toContain('siéntense')
+    expect(say('none')).not.toContain('siéntense')
+  })
+
   it('el amanecer nombra a quienes cayeron', () => {
     const say = (deaths) => narratorScript('dawn', { last_result: { type: 'night', deaths } }).say
     expect(say([])).toContain('no cayó nadie')

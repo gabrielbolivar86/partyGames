@@ -974,6 +974,19 @@ details summary { cursor: pointer; color: var(--fg-muted); margin: 6px 0; min-he
 .narrator .lobby-list li { background: none; }
 .wolf-why { margin: 6px 0; padding-left: 18px; }
 
+/* Cómo se sientan */
+.seat-picker { display: grid; gap: 10px; margin: 14px 0; }
+.seat-picker h4 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; }
+.seat-modes { display: grid; gap: 8px; }
+.seat-mode { --fg: var(--ink); --fg-muted: var(--muted-surface); color: var(--fg); display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface-2); font: inherit; text-align: left; cursor: pointer; }
+.seat-mode.active { border-color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm); }
+.seat-mode .small { display: block; }
+.seat-mode-emoji { font-size: 1.6rem; line-height: 1; }
+.seat-order { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seat-order .vote-btn { display: flex; align-items: center; gap: 8px; text-align: left; }
+.seat-order .vote-btn:not(.placed) .seat-n { background: var(--surface-2); border-style: dashed; }
+.seat-order .vote-btn.placed { background: var(--tint-ok); }
+
 /* TV: cielo, luna, estrellas y un lobo que pasa */
 .wolf-screen { position: relative; }
 .wolf-screen.night { --fg: var(--night-ink); --fg-muted: var(--night-muted); color: var(--fg); }

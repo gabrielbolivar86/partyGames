@@ -32,6 +32,17 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-31] Hombre Lobo: elegir cómo se sientan
+**Autor:** Gabriel (con ayuda de Claude)
+
+### Agregado
+- Antes de repartir, el narrador elige: **la app los acomoda** (como antes), **como ya están sentados** (toca los nombres en orden) o **sin orden**. La mesa sale en la TV en los tres casos, y las cartas siempre se reparten al azar.
+
+**Base de datos:** correr `supabase/18_lobo_asientos.sql`. Sin él, la opción no aparece y los asientos salen al azar.
+**Archivos principales:** `src/components/WolfNarrator.jsx`, `WolfPlay.jsx`, `src/lib/wolfRoles.js`.
+
+---
+
 ## [2026-12-31] Hombre Lobo más claro y animado
 **Autor:** Gabriel (con ayuda de Claude)
 

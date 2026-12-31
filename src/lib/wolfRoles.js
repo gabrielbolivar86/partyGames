@@ -180,7 +180,7 @@ export function narratorScript(phase, v = {}) {
   switch (phase) {
     case 'dealt':
       return {
-        say: 'Cada uno mire su carta en secreto: mantengan el dedo sobre ella. Después siéntense donde dice su celular.',
+        say: 'Cada uno mire su carta en secreto: mantengan el dedo sobre ella.' + ((v.config?.seat_mode || 'app') === 'app' ? ' Después siéntense donde dice su celular.' : ''),
         todo: 'Espera a que todos hayan visto su carta.',
       }
     case 'night':

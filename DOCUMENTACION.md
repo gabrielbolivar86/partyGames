@@ -137,6 +137,7 @@ Los scripts se corren **en orden** en el SQL Editor de Supabase:
 | `15_oleada1_impostor.sql` | El Impostor: elección del impostor y orden de turnos independientes (con simulación comentada). |
 | `16_oleada1_registro.sql` | Registro según juegos activos: `players.costume_answered`, `set_my_costume`, `party_game_on`. |
 | `17_oleada1_lobo.sql` | Hombre Lobo: No linchar, vista de la manada, Bruja/Yatiri con ciclo de 3 noches, cazador-alcalde con sucesor. |
+| `18_lobo_asientos.sql` | Hombre Lobo: cómo se sientan (la app los acomoda, el orden real o sin orden). |
 
 Del `03` en adelante los scripts **no borran datos** y se pueden correr varias veces. Si se vuelve a correr el 06, 07 u 08, hay que correr después el 09, porque pisan funciones.
 

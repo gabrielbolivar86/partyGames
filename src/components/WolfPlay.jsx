@@ -106,10 +106,17 @@ function Playing({ v, onDone }) {
       {v.phase === 'night_witch' && !v.action && !v.away && <StarCatch />}
       <WolfCard v={v} />
       {v.phase === 'dealt' && v.card_seen && <div className="success">✅ Ya viste tu carta. Espera a los demás.</div>}
-      {v.neighbors && v.phase === 'dealt' && <p className="wolf-seat-tip">🪑 Siéntate entre <b>{v.neighbors[0]}</b> y <b>{v.neighbors[1]}</b></p>}
+      {v.neighbors && v.phase === 'dealt' && <SeatTip v={v} />}
       {v.is_mayor && <p className="hint">🎖️ Eres el alcalde: tu voto vale doble.</p>}
     </>
   )
+}
+
+// Según lo que eligió el narrador: dónde sentarse, quién está al lado o nada (sin orden)
+function SeatTip({ v }) {
+  const { data: mode, error } = useLiveRpc('wolf_seat_mode', ['wolf_state'])
+  if ((!mode && !error) || mode === 'none') return null
+  return <p className="wolf-seat-tip">🪑 {mode === 'real' ? 'A tus lados están' : 'Siéntate entre'} <b>{v.neighbors[0]}</b> y <b>{v.neighbors[1]}</b></p>
 }
 
 // Carta: mantener presionado para verla. El rol no está en la página hasta que se presiona.

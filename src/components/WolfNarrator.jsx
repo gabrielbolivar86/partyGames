@@ -96,14 +96,25 @@ function DeckEditor({ v, busy, call }) {
   const [debate, setDebate] = useState(Math.round((cfg.debate || 240) / 60))
   const [mayor, setMayor] = useState(cfg.mayor ?? n >= 12)
   const [pub, setPub] = useState(cfg.public_deck ?? true)
+  // Cómo se sientan. Si la base no tiene el script 18, la opción no aparece y los asientos salen al azar.
+  const seating = useLiveRpc('wolf_seat_mode', ['wolf_state'])
+  const [seatMode, setSeatMode] = useState(cfg.seat_mode || 'app')
+  const [seatOrder, setSeatOrder] = useState(cfg.seat_order || [])
+  const order = seatOrder.filter((id) => v.seats.some((s) => s.id === id))
+  const unplaced = seatMode === 'real' ? v.seats.filter((s) => !order.includes(s.id)) : []
+  const saveSeats = (mode, list) => {
+    setSeatMode(mode)
+    setSeatOrder(list)
+    supabase.rpc('wolf_set_config', { p_config: { seat_mode: mode, seat_order: list } }).then(() => {})
+  }
   useEffect(() => { setDeck(sug.deck) }, [n]) // eslint-disable-line
   useEffect(() => { setWitch(cfg.witch_name === 'Yatiri' ? 'Yatiri' : 'Bruja') }, [cfg.witch_name])
 
   const inc = (k, d) => setDeck((x) => ({ ...x, [k]: Math.max(0, (x[k] || 0) + d) }))
 
   async function deal() {
-    await call('wolf_set_config', { p_config: { debate: Number(debate) * 60, mayor, public_deck: pub, witch_name: witch } })
-    await call('wolf_deal', { p_deck: deck }, `¿Repartir ${n} cartas? (${Object.entries(a.full).filter(([, c]) => c).map(([k, c]) => `${c} ${roleOf(k, wn).name}`).join(', ')})`)
+    await call('wolf_set_config', { p_config: { debate: Number(debate) * 60, mayor, public_deck: pub, witch_name: witch, ...(seating.data ? { seat_mode: seatMode, seat_order: order } : {}) } })
+    await call('wolf_deal', { p_deck: deck }, `¿Repartir ${n} cartas? (${Object.entries(a.full).filter(([, c]) => c).map(([k, c]) => `${c} ${roleOf(k, wn).name}`).join(', ')})${unplaced.length ? ` Sin asiento: ${unplaced.map((s) => s.name).join(', ')}. Irán al final.` : ''}`)
   }
 
   return (
@@ -126,6 +137,7 @@ function DeckEditor({ v, busy, call }) {
       <div className={`balance ${a.level}`}>⚖️ {a.text} <span className="small">({a.score > 0 ? '+' : ''}{a.score})</span></div>
       {a.warnings.map((w) => <div key={w} className="small fact-warn">⚠️ {w}</div>)}
       {SPECIAL_ORDER.some((k) => (deck[k] || 0) !== sug.deck[k]) && <button className="link-btn" onClick={() => setDeck(sug.deck)}>↺ Volver a la sugerida</button>}
+      {seating.data && <SeatPicker seats={v.seats} mode={seatMode} order={order} onChange={saveSeats} />}
       <button className="btn primary" disabled={busy || !a.ok} onClick={deal}>🃏 Repartir cartas</button>
 
       <details>
@@ -151,6 +163,46 @@ function DeckEditor({ v, busy, call }) {
       <Bench v={v} call={call} />
       <button className="btn small ghost-btn" onClick={() => call('wolf_reopen_table', {})}>↩︎ Volver al paso 1</button>
     </>
+  )
+}
+
+const SEAT_MODES = [
+  { id: 'app', emoji: '🎲', name: 'La app los acomoda', hint: 'Cada celular dice entre quién sentarse.' },
+  { id: 'real', emoji: '🪑', name: 'Como ya están sentados', hint: 'Tú marcas el orden aquí abajo.' },
+  { id: 'none', emoji: '🙌', name: 'Sin orden', hint: 'Cada uno donde quiera. La mesa de la TV es solo una guía.' },
+]
+
+// Cómo se sientan: sorteo de la app, el orden real (tocando nombres) o sin orden
+function SeatPicker({ seats, mode, order, onChange }) {
+  const tap = (id) => onChange('real', order.includes(id) ? order.filter((x) => x !== id) : [...order, id])
+  return (
+    <div className="seat-picker">
+      <h4>¿Cómo se sientan?</h4>
+      <div className="seat-modes" role="radiogroup" aria-label="Cómo se sientan">
+        {SEAT_MODES.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`seat-mode ${mode === m.id ? 'active' : ''}`} onClick={() => onChange(m.id, order)}>
+            <span className="seat-mode-emoji" aria-hidden="true">{m.emoji}</span>
+            <span><b>{m.name}</b><span className="small muted">{m.hint}</span></span>
+          </button>
+        ))}
+      </div>
+      {mode === 'real' && (
+        <>
+          <p className="hint">{order.length === seats.length ? '✅ Listo, así saldrán en la TV.' : 'Empieza por cualquiera y toca los nombres en orden, en el sentido del reloj.'}</p>
+          <div className="seat-order">
+            {seats.map((s) => {
+              const i = order.indexOf(s.id)
+              return (
+                <button key={s.id} type="button" aria-pressed={i >= 0} className={`vote-btn ${i >= 0 ? 'placed' : ''}`} onClick={() => tap(s.id)}>
+                  <span className="seat-n">{i >= 0 ? i + 1 : ''}</span>{s.name}
+                </button>
+              )
+            })}
+          </div>
+          {order.length > 0 && <button type="button" className="link-btn" onClick={() => onChange('real', [])}>↺ Empezar de nuevo</button>}
+        </>
+      )}
+    </div>
   )
 }
 
