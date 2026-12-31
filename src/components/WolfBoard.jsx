@@ -3,6 +3,7 @@ import { useLiveRpc } from '../hooks/useLiveRpc'
 import { useCountdown } from '../hooks/usePersona'
 import { roleOf, phaseOf } from '../lib/wolfRoles'
 import { WolfResult } from './WolfPlay'
+import { RoundTrack, HowToPlay, WolfSky, WolfConfetti } from './WolfBits'
 
 const ORDER = ['lobo', 'vidente', 'bruja', 'cazador', 'aldeano']
 
@@ -22,9 +23,9 @@ export default function WolfBoard() {
     return (
       <div className="reveal">
         <h1 className="spooky reveal-title">🐺 Hombre Lobo</h1>
-        <p className="reveal-sub">{v.status === 'lobby' ? <>¡Únete desde tu celular! Narra <b>{v.narrator}</b></> : '🃏 El narrador está preparando la baraja…'}</p>
-        <div className="wolf-lobby">{v.players.map((p) => <span key={p.id} className="check-chip on">{p.name}</span>)}</div>
-        <div className="reveal-sub">{v.players.length} jugadores</div>
+        <p className="reveal-sub wolf-lobby-sub">{v.status === 'lobby' ? <>Abran el juego en su celular. Narra <b>{v.narrator}</b></> : '🃏 Preparando las cartas…'}</p>
+        <HowToPlay big />
+        <div className="wolf-lobby">{v.players.map((p) => <span key={p.id} className="check-chip on wolf-chip">{p.name}</span>)}</div>
       </div>
     )
   }
@@ -35,24 +36,28 @@ export default function WolfBoard() {
 
   return (
     <div className={`wolf-screen ${isNight ? 'night' : ''}`}>
+      <WolfSky phase={v.phase} />
+      {finished && <WolfConfetti winner={v.winner} />}
       <div className="wolf-banner">
-        <span className="wolf-banner-emoji">{p.emoji}</span>
+        <span key={v.phase} className="wolf-banner-emoji">{finished ? (v.winner === 'wolves' ? '🐺' : '🏡') : p.emoji}</span>
         <div>
           <div className="wolf-banner-title">
-            {finished ? (v.winner === 'wolves' ? '🐺 ¡Ganaron los lobos!' : '🏡 ¡Ganó la aldea!')
-              : `${p.label}${isNight ? ` ${v.night_no}` : v.day_no ? ` · día ${v.day_no}` : ''}`}
+            {finished ? (v.winner === 'wolves' ? '¡Ganaron los lobos!' : '¡Ganó la aldea!')
+              : (isNight ? `Noche ${v.night_no}` : `${p.label}${v.day_no ? ` · día ${v.day_no}` : ''}`)}
           </div>
           {!finished && <div className="wolf-banner-sub">{p.tv}</div>}
         </div>
-        {!finished && v.ends_at && <div className="wolf-clock">{left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '⏰'}</div>}
+        {!finished && v.ends_at && <div className={`wolf-clock ${left > 0 && left <= 10 ? 'hot' : ''}`}>{left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '⏰'}</div>}
       </div>
+
+      <RoundTrack phase={v.phase} big />
 
       <div className="wolf-body">
         <Circle players={v.players} showVotes={v.phase === 'vote' || v.phase === 'mayor'} wn={wn} />
         <aside className="wolf-side">
           {v.phase === 'dealt' && v.deck && <Explain deck={v.deck} wn={wn} />}
-          {v.last_result && ['dawn', 'verdict', 'mayor', 'debate', 'duty', 'finished'].includes(v.phase) && <WolfResult r={v.last_result} big />}
-          {v.deck && v.phase !== 'dealt' && <DeckProgress deck={v.deck} players={v.players} wn={wn} />}
+          {v.last_result && !(v.phase === 'duty' && v.last_result.type === 'mayor') && ['dawn', 'verdict', 'mayor', 'debate', 'duty', 'finished'].includes(v.phase) && <WolfResult key={`${v.phase}-${v.day_no}`} r={v.last_result} big />}
+          {v.deck && !['dealt', 'verdict', 'duty'].includes(v.phase) && !finished && <DeckProgress deck={v.deck} players={v.players} wn={wn} />}
           {(v.phase === 'vote' || v.phase === 'mayor') && (
             <div className="reveal-sub">🗳 {v.players.filter((x) => x.voted).length} de {v.players.filter((x) => x.alive).length} votaron</div>
           )}
@@ -66,15 +71,15 @@ function Circle({ players, showVotes, wn }) {
   const n = players.length || 1
   return (
     <div className="wolf-circle">
-      <div className="wolf-campfire">🔥</div>
+      <div className="wolf-campfire" aria-hidden="true">🔥</div>
       {players.map((pl, i) => {
         const ang = (i / n) * 2 * Math.PI - Math.PI / 2
         const r = roleOf(pl.role, wn)
         return (
-          <div key={pl.id} className={`wolf-seat ${pl.alive ? '' : 'dead'}`}
+          <div key={pl.id} className={`wolf-seat ${pl.alive ? '' : 'dead'} ${showVotes && pl.voted ? 'voted' : ''}`}
             style={{ left: `${50 + 42 * Math.cos(ang)}%`, top: `${50 + 42 * Math.sin(ang)}%` }}>
             <div className="seat-name">{pl.mayor ? '🎖️ ' : ''}{pl.name}</div>
-            {!pl.alive && <div className="seat-role">💀 {r.emoji} {r.name}</div>}
+            {!pl.alive && <div className="seat-role">👻 {r.emoji} {r.name}</div>}
             {pl.alive && pl.role && <div className="seat-role">{r.emoji} {r.name}</div>}
             {pl.alive && pl.away && <div className="seat-role">⏸️ en pausa</div>}
             {showVotes && pl.alive && !pl.away && <div className="seat-vote">{pl.voted ? '✅' : '⏳'}</div>}
@@ -91,7 +96,7 @@ function DeckProgress({ deck, players, wn }) {
   players.filter((p) => !p.alive && p.role).forEach((p) => { dead[p.role] = (dead[p.role] || 0) + 1 })
   return (
     <div className="deck-progress">
-      <h3>🃏 Baraja en juego</h3>
+      <h3>🃏 Cartas en juego</h3>
       {ORDER.filter((k) => deck[k]).map((k) => {
         const r = roleOf(k, wn)
         return (
@@ -103,7 +108,7 @@ function DeckProgress({ deck, players, wn }) {
           </div>
         )
       })}
-      <div className="small muted">Vivos: {players.filter((p) => p.alive).length} · Muertos: {players.filter((p) => !p.alive).length}</div>
+      <div className="small muted">En juego: {players.filter((p) => p.alive).length} · Fantasmas: {players.filter((p) => !p.alive).length}</div>
     </div>
   )
 }
@@ -111,7 +116,7 @@ function DeckProgress({ deck, players, wn }) {
 function Explain({ deck, wn }) {
   return (
     <div className="wolf-explain">
-      <h3>📜 Roles en esta partida</h3>
+      <h3>📜 Cartas de esta partida</h3>
       {ORDER.filter((k) => deck[k]).map((k) => {
         const r = roleOf(k, wn)
         return (
@@ -121,7 +126,6 @@ function Explain({ deck, wn }) {
           </div>
         )
       })}
-      <div className="small muted">Mantén presionada tu carta para verla · De día se vota en el celular · Los muertos no hablan</div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ROLES, roleOf, keyFromName, witchCycle, witchName, suggestDeck, analyzeDeck, phaseOf, narratorScript } from './wolfRoles'
+import { ROLES, roleOf, keyFromName, witchCycle, witchName, suggestDeck, analyzeDeck, phaseOf, narratorScript, nextLabel, roundStep, PHASES, friendly } from './wolfRoles'
 
 describe('Bruja / Yatiri', () => {
   it('nombre dinámico: Bruja por defecto, Yatiri si se elige', () => {
@@ -38,31 +38,55 @@ describe('Bruja / Yatiri', () => {
   it('la fase y el guion usan el nombre elegido', () => {
     expect(phaseOf('night_witch', { witchName: 'Yatiri' }).label).toContain('Yatiri')
     expect(phaseOf('night').label).toBe('Noche')
-    expect(narratorScript('night_witch', { night_no: 2, witch_name: 'Yatiri' })).toContain('Yatiri')
-    expect(narratorScript('night_witch', { night_no: 2, witch_name: 'Yatiri' })).toContain('solo una')
-    expect(narratorScript('night_witch', { night_no: 4 })).toContain('salvar y envenenar')
+    expect(narratorScript('night_witch', { night_no: 2, witch_name: 'Yatiri' }).say).toContain('Yatiri')
+    expect(narratorScript('night_witch', { night_no: 2, witch_name: 'Yatiri' }).todo).toContain('solo una')
+    expect(narratorScript('night_witch', { night_no: 4 }).todo).toContain('salvar y envenenar')
   })
 })
 
 describe('guion', () => {
-  it('frase para cuando la aldea no lincha', () => {
-    expect(narratorScript('verdict', { last_result: { type: 'vote', skipped: true } })).toContain('no linchar a nadie')
+  it('frase para cuando la aldea no expulsa a nadie', () => {
+    expect(narratorScript('verdict', { last_result: { type: 'vote', skipped: true } }).say).toContain('no expulsar a nadie')
   })
 
   it('los lobos votan juntos: muere quien tenga más votos', () => {
-    expect(narratorScript('night', { night_no: 1 })).toContain('más votos')
+    expect(narratorScript('night', { night_no: 1 }).todo).toContain('más votos')
     expect(ROLES.lobo.does).toContain('más votos')
+  })
+
+  it('el amanecer nombra a quienes cayeron', () => {
+    const say = (deaths) => narratorScript('dawn', { last_result: { type: 'night', deaths } }).say
+    expect(say([])).toContain('no cayó nadie')
+    expect(say([{ name: 'Ana' }, { name: 'Leo' }])).toContain('cayeron Ana y Leo')
+  })
+
+  it('el botón de avanzar dice lo que viene (igual que wolf_advance)', () => {
+    const seats = (alive) => [{ role: 'bruja', alive }]
+    expect(nextLabel('night', { seats: seats(true), witch_name: 'Yatiri' })).toContain('Yatiri')
+    expect(nextLabel('night', { seats: seats(false) })).toContain('amanezca')
+    expect(nextLabel('dawn', { day_no: 1, config: { mayor: true }, seats: [] })).toContain('alcalde')
+    expect(nextLabel('dawn', { day_no: 1, config: { mayor: false }, seats: [] })).toContain('conversar')
+    expect(nextLabel('dawn', { day_no: 2, config: { mayor: true }, seats: [] })).toContain('conversar')
+  })
+
+  it('no quedan palabras viejas en los textos', () => {
+    expect(JSON.stringify([PHASES, ROLES])).not.toMatch(/linch/i)
+    expect(friendly('Linchado por la aldea (día 2)')).toBe('La aldea te expulsó (día 2)')
+    expect(friendly('🙅 No linchar')).toBe('🙅 No expulsar a nadie')
+    expect(roundStep('night_witch')).toBe(0)
+    expect(roundStep('duty')).toBe(-1)
   })
 })
 
 describe('baraja sugerida', () => {
-  // Conteos de siempre: el cambio de la bruja no toca la baraja sugerida
   const expected = {
     4: { lobo: 1, vidente: 1, bruja: 0, cazador: 0 },
     6: { lobo: 1, vidente: 0, bruja: 0, cazador: 1 },
     7: { lobo: 1, vidente: 1, bruja: 0, cazador: 0 },
     8: { lobo: 2, vidente: 1, bruja: 0, cazador: 1 },
-    10: { lobo: 2, vidente: 1, bruja: 1, cazador: 1 },
+    9: { lobo: 2, vidente: 1, bruja: 0, cazador: 1 },
+    10: { lobo: 3, vidente: 1, bruja: 1, cazador: 1 },
+    11: { lobo: 3, vidente: 1, bruja: 1, cazador: 1 },
     13: { lobo: 3, vidente: 1, bruja: 1, cazador: 1 },
     18: { lobo: 4, vidente: 1, bruja: 1, cazador: 1 },
     22: { lobo: 5, vidente: 1, bruja: 1, cazador: 1 },
@@ -70,6 +94,10 @@ describe('baraja sugerida', () => {
   for (const [n, deck] of Object.entries(expected)) {
     it(`${n} jugadores`, () => expect(suggestDeck(Number(n)).deck).toEqual(deck))
   }
+
+  it('la sugerida nunca sale en rojo de 6 a 18 jugadores', () => {
+    for (let n = 6; n <= 18; n++) expect(analyzeDeck(suggestDeck(n).deck, n).level, `${n}`).not.toBe('red')
+  })
 
   it('analyzeDeck completa con aldeanos y usa el nombre elegido en los avisos', () => {
     const a = analyzeDeck({ lobo: 1, vidente: 1, bruja: 1, cazador: 0 }, 6, { witchName: 'Yatiri' })

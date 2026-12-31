@@ -32,6 +32,32 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-31] Hombre Lobo más claro y animado
+**Autor:** Gabriel (con ayuda de Claude)
+
+### Agregado
+- **"Cómo se juega" en 4 pasos** en la sala de espera (celular y TV).
+- **Los 4 momentos de la ronda** (Noche, Amanece, Conversar, Votar) siempre a la vista, y un cartel animado al cambiar de fase.
+- **Turno de la Bruja:** los demás atrapan estrellas en su celular, así ella no se delata por ser la única que lo toca.
+- **TV:** de noche el cielo se oscurece, salen la luna, las estrellas y un lobo; al amanecer sale el sol. La carta de quien sale se da vuelta después de su nombre.
+- **Narrador:** guion separado en "Lee en voz alta" y qué hacer, botón que dice qué viene, y los nombres de quienes faltan.
+- Las animaciones se apagan si el celular pide menos movimiento.
+### Cambiado
+- Textos más cortos y simples. "Linchar" ahora es "expulsar" y quien sale del juego es un "fantasma".
+- La Vidente confirma antes de ver una carta, y la carta se esconde sola.
+- El celular se oscurece igual para todos de noche.
+- Pausar, sacar o devolver jugadores a mano queda detrás de "Corregir".
+- **Baraja sugerida:** con 9 jugadores, sin Bruja; con 10 y 11, 3 lobos.
+### Arreglado
+- El narrador siempre veía "0 ya vieron su carta": el aviso nunca se enviaba.
+- La fogata de la TV no quedaba en el centro de la mesa.
+
+**Base de datos:** sin cambios (sigue necesitando `17_oleada1_lobo.sql`).
+**Archivos principales:** `src/components/WolfBits.jsx` (nuevo), `WolfPlay.jsx`, `WolfNarrator.jsx`, `WolfBoard.jsx`, `src/lib/wolfRoles.js`, `src/styles.css`.
+**Pendiente / notas:** probar en celulares y en la TV reales.
+
+---
+
 ## [2026-12-07] Oleada 1: mejoras tras la fiesta (v0.2.0)
 **Autor:** Samuel (con ayuda de Claude) · **Rama:** `oleada-1` (sin unir a `main`, sin push)
 

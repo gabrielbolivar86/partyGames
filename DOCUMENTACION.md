@@ -34,7 +34,7 @@ Nació como la app de una fiesta de Halloween y hoy permite **varias fiestas a l
 | 🕵️ ¿Quién es el personaje? | 4 o más | 1–2 min por ronda | Sale un dato curioso anónimo y todos votan de quién es. |
 | 🃏 El Impostor | 3 a 12 | 5–10 min por ronda | Todos tienen la misma palabra menos el impostor; el orden de turnos es aleatorio y el impostor rara vez abre. |
 | 🎁 El Regalo | 4 o más | 10–15 min | Frases a ciegas escritas por 3 personas; cada uno vota su favorita (1 voto por defecto, 2 o 3 configurable). |
-| 🐺 Hombre Lobo | 4 a 18 + narrador | 20–40 min | Roles secretos en el celular, noche simultánea, narrador con guion; "No linchar", Bruja o Yatiri con ciclo de 3 noches. |
+| 🐺 Hombre Lobo | 4 a 18 + narrador | 20–40 min | Roles secretos en el celular, noche simultánea, narrador con guion; "No expulsar", Bruja o Yatiri con ciclo de 3 noches. |
 
 Además: puntos manuales (dar, quitar y deshacer), **tabla congelada** y **resultados finales de la noche**, QR del **wifi** opcional, modo **"⏸️ Me ausento un rato"**, y **8 temas visuales** por fiesta (Fiesta, Halloween, Navidad, Baby shower niño/niña, Revelación de género, Neutro verde, Neutro azul).
 
@@ -113,7 +113,7 @@ Cada juego tiene una parte para el celular y otra para la TV:
 | Personaje | `PersonaGame`, `FactTips` | `PersonaBoard` |
 | Impostor | `ImpostorGame` | `ImpostorBoard` |
 | Regalo | `GiftGame` | `GiftBoard` |
-| Hombre Lobo | `WolfPlay`, `WolfNarrator` | `WolfBoard` |
+| Hombre Lobo | `WolfPlay`, `WolfNarrator` | `WolfBoard` (piezas compartidas y animaciones en `WolfBits`) |
 
 Comunes: `LeaderboardList`, `FinalResults`, `JoinQrCorner` (QR pequeño para unirse en los tableros de la TV; `?noqr` lo oculta), `ThemePicker`, `ThemeSync` (aplica `data-theme` a la página), `Icon`, `Spinner`.
 
@@ -202,7 +202,7 @@ Ordenado de lo más simple a lo más grande. Al terminar cada punto, anotarlo en
 ### Funciones nuevas
 9. **Hombre Lobo, etapa 2:** roles avanzados (Cupido, Tonto, Traidor, Feroz, Infectador, Zorro, Flautista, Anciano, Lobo Blanco y Niña). El README menciona un documento `fase5-hombre-lobo.md` con el diseño, pero **no está en el repo**: hay que encontrarlo y agregarlo.
 10. **Colores personalizados por el anfitrión**, que el diseño de la fase 11 dejó como "posible después".
-11. **Balance del Hombre Lobo:** desde la Oleada 1 la Bruja/Yatiri pesa más (actúa todas las noches) y la baraja sugerida de 9 a 11 jugadores sale 🔴 en el medidor; revisar la sugerencia.
+11. ~~Balance del Hombre Lobo de 9 a 11 jugadores~~ (hecho el 31 de diciembre de 2026).
 12. **`admin_update_player` no marca `costume_answered`:** si el anfitrión edita el disfraz de un invitado que no respondió, a ese invitado le sigue saliendo la pregunta.
 13. **Revisar el paso de "hacerme admin / dueño"**, que hoy pide editar el nombre `'Gabriel'` dentro del SQL. Podría ser una pantalla o un script con un parámetro claro.
 
