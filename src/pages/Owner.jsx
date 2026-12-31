@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase, errorMessage, ensureSession } from '../lib/supabase'
 import { hostUrl, joinUrl, dashboardUrl } from '../lib/urls'
 import { GAME_CATALOG } from '../lib/games'
 import { getTheme } from '../lib/themes'
 import ThemePicker from '../components/ThemePicker'
 import { Icon } from '../components/Icon'
+import { MAX_BOTS, TEST_PREFIX, isTestParty } from '../lib/bots'
+import { randomText } from '../lib/lab'
 
 // Panel del dueño de la app: crear fiestas y darles anfitrión (enlace + contraseña)
 export default function Owner() {
@@ -40,7 +43,8 @@ export default function Owner() {
         )}
         {fresh && <HostCard info={fresh} onClose={() => setFresh(null)} />}
         {parties && <CreateParty onCreated={(info) => { setFresh(info); load() }} />}
-        {parties?.map((p) => (
+        {parties && <TestParties parties={parties.filter((p) => isTestParty(p.slug))} />}
+        {parties?.filter((p) => !isTestParty(p.slug)).map((p) => (
           <PartyRow key={p.id} p={p} onPassword={(password) => setFresh({ slug: p.slug, name: p.name, password })} onDeleted={load} />
         ))}
       </main>
@@ -48,11 +52,44 @@ export default function Owner() {
   )
 }
 
-function randomPassword() {
-  const abc = 'abcdefghjkmnpqrstuvwxyz23456789'
-  const bytes = crypto.getRandomValues(new Uint8Array(8))
-  return Array.from(bytes, (b) => abc[b % abc.length]).join('')
+// Modo de pruebas: una fiesta aparte con jugadores simulados (ver Lab.jsx)
+function TestParties({ parties }) {
+  const navigate = useNavigate()
+  const [count, setCount] = useState(8)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function create() {
+    setBusy(true)
+    setError(null)
+    const slug = TEST_PREFIX + randomText(5)
+    const { error } = await supabase.rpc('owner_create_party', { p_name: 'Fiesta de prueba', p_slug: slug, p_password: randomText(12), p_theme: 'fiesta' })
+    setBusy(false)
+    if (error) setError(errorMessage(error))
+    else navigate(`/owner/pruebas/${slug}?n=${count}`)
+  }
+
+  return (
+    <section className="card form">
+      <h3><Icon name="IconUsers" />Modo de pruebas</h3>
+      <p className="hint">Prueba los juegos sin invitados: jugadores simulados, la TV y todos los celulares en una sola página. No toca los puntos ni los invitados de tus fiestas. No lo uses durante una fiesta, porque puede hacer más lentos los celulares.</p>
+      <label>¿Cuántos jugadores simulados?
+        <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+          {Array.from({ length: MAX_BOTS - 2 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      {error && <div className="error">{error}</div>}
+      <button className="btn secondary" disabled={busy} onClick={create}>{busy ? 'Creando…' : 'Crear fiesta de prueba'}</button>
+      {parties.map((p) => (
+        <a key={p.id} className="btn small" href={`#/owner/pruebas/${p.slug}`}>
+          Seguir la del {new Date(p.created_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ({p.players} dentro)
+        </a>
+      ))}
+    </section>
+  )
 }
+
+const randomPassword = () => randomText(8)
 
 function slugify(text) {
   return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')

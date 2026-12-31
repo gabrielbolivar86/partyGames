@@ -1,3 +1,4 @@
+import { storeKey } from './device'
 // Temas por fiesta (Fase 11). Los colores se definen aquí y en src/styles.css ([data-theme="…"]).
 // El anfitrión elige uno en "Mi fiesta"; llega por get_dashboard().party.theme.
 
@@ -29,7 +30,7 @@ export const THEMES = [
 
 export const THEME_IDS = THEMES.map((t) => t.id)
 export const DEFAULT_THEME = 'fiesta'
-const STORAGE_KEY = 'pg-theme'
+const STORAGE_KEY = storeKey('pg-theme')
 
 export function getTheme(id) {
   return THEMES.find((t) => t.id === id) || THEMES[0]

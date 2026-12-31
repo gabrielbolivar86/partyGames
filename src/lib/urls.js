@@ -1,4 +1,5 @@
 import { getParty } from './supabase'
+import { storeKey } from './device'
 
 // URL base de la app (funciona en Vercel y en GitHub Pages /repo/)
 const base = () => window.location.origin + window.location.pathname
@@ -12,7 +13,7 @@ export const printCodesUrl = (slug = getParty()) => partyUrl(slug) + '/imprimir-
 export const ownerUrl = () => base() + '#/owner'
 
 // Fiesta que se usó por última vez en este dispositivo
-const LAST_KEY = 'pg-last-party'
+const LAST_KEY = storeKey('pg-last-party')
 export const DEFAULT_PARTY = 'halloween-2026'
 export const readLastParty = () => { try { return localStorage.getItem(LAST_KEY) } catch { return null } }
 export const saveLastParty = (slug) => { try { localStorage.setItem(LAST_KEY, slug) } catch { /* sin storage */ } }

@@ -3,6 +3,7 @@ import { ThemeIcon } from '../components/Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import FactTips from '../components/FactTips'
 import { gameEnabled } from '../lib/games'
+import { storeKey } from '../lib/device'
 
 export default function Join({ party, notice, clearNotice, onDone }) {
   const [tab, setTab] = useState('new')
@@ -55,7 +56,7 @@ function RegisterForm({ party, onDone }) {
     setSending(false)
     if (error) setError(errorMessage(error))
     else {
-      try { localStorage.removeItem('pg-costume-seen') } catch { /* sin storage */ }
+      try { localStorage.removeItem(storeKey('pg-costume-seen')) } catch { /* sin storage */ }
       onDone(data)
     }
   }

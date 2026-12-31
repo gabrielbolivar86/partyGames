@@ -15,6 +15,7 @@ import PictureGame from '../components/PictureGame'
 import { gameEnabled } from '../lib/games'
 import { refreshMe } from '../hooks/useMe'
 import { useCostume } from '../hooks/useCostume'
+import { SIM, storeKey } from '../lib/device'
 
 // Juegos que pueden aparecer como pestaña
 const GAMES = {
@@ -26,8 +27,8 @@ const GAMES = {
 }
 // Caza de códigos y voto de disfraz duran toda la noche: van en el menú, no como pestaña
 
-const OPEN_KEY = 'pg-open-game'
-const SEEN_KEY = 'pg-seen-games'
+const OPEN_KEY = storeKey('pg-open-game')
+const SEEN_KEY = storeKey('pg-seen-games')
 const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]') } catch { return [] } }
 const writeSeen = (list) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-60))) } catch { /* sin storage */ } }
 
@@ -62,6 +63,12 @@ export default function Home({ me }) {
 
   // Aviso grande: el juego nuevo (o ronda nueva) que todavía no viste
   const fresh = games.find((g) => g.live && !seen.includes(g.key) && g.id !== open)
+  // Modo de pruebas: los simulados entran solos después de mostrar el aviso
+  useEffect(() => {
+    if (!fresh || !Number(SIM)) return
+    const t = setTimeout(() => setOpen(fresh.id), 2500)
+    return () => clearTimeout(t)
+  }, [fresh?.key]) // eslint-disable-line
 
   return (
     <>

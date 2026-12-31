@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import { useCostume } from '../hooks/useCostume'
+import { storeKey } from '../lib/device'
 
 const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
@@ -166,7 +167,7 @@ function Ballot({ data }) {
   )
 }
 
-const SEEN_KEY = 'pg-costume-seen'
+const SEEN_KEY = storeKey('pg-costume-seen')
 
 function loadSeen(currentIds, hasSaved, savedRanking) {
   try {

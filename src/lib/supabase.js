@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { authKey } from './device'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -20,12 +21,14 @@ function partyFetch(input, init = {}) {
 
 // La sesión se guarda en el navegador (localStorage), así el invitado sigue
 // dentro aunque cierre la pestaña.
-export const supabase = isConfigured
-  ? createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true },
-      global: { fetch: partyFetch },
-    })
-  : null
+// Con otra storageKey se obtiene otra sesión (los jugadores simulados del modo de pruebas).
+export function makeClient(storageKey) {
+  return createClient(url, key, {
+    auth: { persistSession: true, autoRefreshToken: true, ...(storageKey ? { storageKey } : {}) },
+    global: { fetch: partyFetch },
+  })
+}
+export const supabase = isConfigured ? makeClient(authKey()) : null
 
 // Convierte errores de Supabase/Postgres en un mensaje legible
 export function errorMessage(err) {
@@ -34,9 +37,9 @@ export function errorMessage(err) {
 }
 
 // Asegura una sesión anónima en este navegador (igual que hace useMe)
-export async function ensureSession() {
-  const { data: { session } } = await supabase.auth.getSession()
+export async function ensureSession(client = supabase) {
+  const { data: { session } } = await client.auth.getSession()
   if (session) return null
-  const { error } = await supabase.auth.signInAnonymously()
+  const { error } = await client.auth.signInAnonymously()
   return error ? 'No se pudo iniciar sesión: ' + error.message : null
 }
