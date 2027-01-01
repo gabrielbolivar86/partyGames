@@ -3,6 +3,7 @@ import { ThemeIcon } from '../components/Icon'
 import { supabase, errorMessage } from '../lib/supabase'
 import FactTips from '../components/FactTips'
 import { gameEnabled } from '../lib/games'
+import { useDashboard } from '../hooks/useDashboard'
 import { storeKey } from '../lib/device'
 
 export default function Join({ party, notice, clearNotice, onDone }) {
@@ -32,8 +33,12 @@ export default function Join({ party, notice, clearNotice, onDone }) {
 
 function RegisterForm({ party, onDone }) {
   // Solo se pregunta lo que usan los juegos activos de la fiesta
-  const askCostume = gameEnabled(party?.games, 'costume')
-  const askFact = gameEnabled(party?.games, 'persona')
+  // (en vivo: el anfitrión puede apagarlos mientras este formulario está abierto)
+  const dash = useDashboard()
+  const games = dash.data ? dash.data.games : party?.games
+  // Con la votación ya cerrada tampoco se pregunta: ya no se puede competir
+  const askCostume = gameEnabled(games, 'costume') && dash.data?.costume?.status !== 'closed'
+  const askFact = gameEnabled(games, 'persona')
   const [form, setForm] = useState({
     name: '', nickname: '', hasCostume: true, costume: '', funFact: '',
   })

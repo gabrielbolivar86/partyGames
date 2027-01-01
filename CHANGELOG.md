@@ -32,6 +32,16 @@ Deja solo las secciones que apliquen. Si el cambio altera la estructura, las rut
 
 ---
 
+## [2026-12-31] El registro ya no pregunta por el disfraz si el juego está apagado
+**Autor:** Gabriel (con ayuda de Claude)
+
+### Arreglado
+- Si el anfitrión apagaba "Mejor disfraz" con el formulario de registro ya abierto en un celular, seguía saliendo "¿Vienes disfrazado?" y el disfraz era obligatorio. Ahora el formulario se actualiza solo (igual con el dato curioso de "¿Quién es el personaje?").
+- Tampoco se pregunta si la votación del disfraz ya cerró.
+
+**Base de datos:** sin cambios.
+**Archivos principales:** `src/pages/Join.jsx`
+
 ## [2026-12-31] Juego nuevo: Código Secreto con imágenes
 **Autor:** Gabriel (con ayuda de Claude)
 
